@@ -581,7 +581,7 @@ export function createConfiguredServer(): Server {
 // F-009: Process-level error handling for JSON-RPC edge cases
 process.on('uncaughtException', (err) => {
   // forLog: one line, escaped, and with a revealed number taken out (SHAT-8737).
-      console.error('MCP server error:', forLog(err.message))
+  console.error('MCP server error:', forLog(err.message))
   process.exit(1)
 })
 

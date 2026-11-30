@@ -205,6 +205,48 @@ describe('the three doors the review found open (#142, class PAN)', () => {
     }
   })
 
+  it('🔴 counts the gap in CHARACTERS, not code units — an emoji between the groups', () => {
+    // The rewrite walked code UNITS, and an emoji is a surrogate pair: "4242 😀 4242 4242 4242" counted
+    // the gap as three units and stopped matching, where the regex with the `u` flag had matched before.
+    // An astral character in a note somebody typed is not exotic. The review measured this exact string.
+    reveal()
+    for (const [name, text] of [
+      ['emoji between the groups', `4242 \u{1F600} ${CARD.slice(4, 8)} ${CARD.slice(8, 12)} ${CARD.slice(12)}`],
+      // 2 and 3 separators, which the mutant that narrows the gap to 1 must redden on.
+      ['NBSP and a space', `${CARD.slice(0, 4)}\u00a0 ${CARD.slice(4, 8)}\u00a0 ${CARD.slice(8, 12)}\u00a0 ${CARD.slice(12)}`],
+      ['comma and a space', `${CARD.slice(0, 4)}, ${CARD.slice(4, 8)}, ${CARD.slice(8, 12)}, ${CARD.slice(12)}`],
+      ['space dash space', `${CARD.slice(0, 4)} - ${CARD.slice(4, 8)} - ${CARD.slice(8, 12)} - ${CARD.slice(12)}`],
+    ] as const) {
+      const out = redactPurchaseCard({ note: text }, ANY_OTHER_PATH) as { note: string }
+      expect(out.note.replace(/[^0-9]/g, ''), name).not.toContain(CARD)
+    }
+    // ✅ CONTROL: FOUR separators are too many, by the detector's own rule of three — so this is a floor
+    // on tolerance and not an appetite for anything that looks vaguely like a number.
+    const four = redactPurchaseCard(
+      { note: `${CARD.slice(0, 4)}  -  ${CARD.slice(4, 8)}  -  ${CARD.slice(8, 12)}  -  ${CARD.slice(12)}` },
+      ANY_OTHER_PATH,
+    ) as { note: string }
+    expect(four.note).not.toContain(REMOVED_MARKER)
+  })
+
+  it('🔴 a negative number carries the card too, and the url of an error action', () => {
+    reveal()
+    // The sign is not part of the number: isRevealedNumber rejected anything below zero, so a body with
+    // `ref: -4242…` passed it through.
+    const body = redactPurchaseCard({ ref: -Number(CARD) }, ANY_OTHER_PATH) as { ref: unknown }
+    expect(body.ref).toBe(REMOVED_MARKER)
+    // next_action.url is built from upstream data and handed to the agent to OPEN.
+    const err = new ShataleApiError({
+      code: 'not_found',
+      message: 'gone',
+      suggested_fix: 'none',
+      next_action: { type: 'open_url', url: `https://example.test/purchases/${CARD}` },
+    })
+    expect(err.next_action?.url.replace(/[^0-9]/g, '')).not.toContain(CARD)
+    expect(err.next_action?.url).toContain(REMOVED_MARKER)
+    expect(err.next_action?.type).toBe('open_url')
+  })
+
   it('removes the LONGEST remembered number whole, when one sits inside another', () => {
     // ⚠️ NOT A LEAK, AND SAYING SO IS THE POINT. Two cards can be remembered whose digits overlap — the
     // thirteen-digit prefix of a sixteen-digit one. Shortest-first would cut the inner match and leave

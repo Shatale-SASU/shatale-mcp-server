@@ -39,27 +39,32 @@ const BETWEEN_DIGITS = '[^\\p{L}\\p{N}]{0,3}'
  * original — ` ` is six characters there and one here, so an offset taken from the normalised
  * string would cut in the wrong place and leave half an escape behind (and, with it, digits).
  */
-function normaliseWithMap(text: string): { normal: string; origin: number[] } {
-  const normal: string[] = []
+function normaliseWithMap(text: string): { chars: string[]; origin: number[] } {
+  const chars: string[] = []
   const origin: number[] = []
   let i = 0
   while (i < text.length) {
     const escape = /^\\u([0-9a-fA-F]{4})/.exec(text.slice(i, i + 6))
     if (escape) {
-      normal.push(String.fromCharCode(parseInt(escape[1], 16)))
+      chars.push(String.fromCharCode(parseInt(escape[1], 16)))
       origin.push(i)
       i += 6
       continue
     }
-    const code = text.charCodeAt(i)
+    // ⚠️ ONE CODE POINT AT A TIME, NOT ONE CODE UNIT. An emoji is a surrogate PAIR — two code units — and
+    // the first version walked units, so "4242 😀 4242 4242 4242" counted the gap as three units and
+    // stopped matching a number the regex with the `u` flag had caught before the rewrite. Astral
+    // characters are not exotic in a note somebody typed; the review measured exactly this string.
+    const cp = text.codePointAt(i)!
+    const ch = String.fromCodePoint(cp)
     // Fullwidth digits U+FF10–U+FF19 fold to their ASCII counterparts.
-    normal.push(code >= 0xff10 && code <= 0xff19 ? String(code - 0xff10) : text[i])
+    chars.push(cp >= 0xff10 && cp <= 0xff19 ? String(cp - 0xff10) : ch)
     origin.push(i)
-    i += 1
+    i += ch.length
   }
   // One past the end, so a match that reaches the last character has an end offset to map.
   origin.push(text.length)
-  return { normal: normal.join(''), origin }
+  return { chars, origin }
 }
 
 const remembered = new Set<string>()
@@ -109,36 +114,36 @@ export function scrubRevealedValues(text: string): string {
   // (digits with up to three non-alphanumeric characters between them — the same tolerance the detector
   // uses), and asks the SET whether any window of that run's digits is a number we handed out. Lookups,
   // not scans: the lengths of the remembered numbers are a handful, the set is a hash.
-  const { normal, origin } = normaliseWithMap(text)
+  const { chars, origin } = normaliseWithMap(text)
   const cuts: Array<{ from: number; to: number }> = []
   const lengths = [...rememberedLengths].sort((a, b) => b - a)
 
   const isDigit = (c: string) => c >= '0' && c <= '9'
   let i = 0
-  while (i < normal.length) {
-    if (!isDigit(normal[i])) {
+  while (i < chars.length) {
+    if (!isDigit(chars[i])) {
       i += 1
       continue
     }
     // Collect the run: digit positions, and where it ends in the normalised text.
     const at: number[] = []
     let j = i
-    while (j < normal.length) {
-      if (isDigit(normal[j])) {
+    while (j < chars.length) {
+      if (isDigit(chars[j])) {
         at.push(j)
         j += 1
         continue
       }
       // Up to three non-alphanumerics, and only if a digit follows them.
       let gap = 0
-      while (gap < 3 && j + gap < normal.length && !/[\p{L}\p{N}]/u.test(normal[j + gap])) gap += 1
-      if (gap > 0 && j + gap < normal.length && isDigit(normal[j + gap])) {
+      while (gap < 3 && j + gap < chars.length && !/[\p{L}\p{N}]/u.test(chars[j + gap])) gap += 1
+      if (gap > 0 && j + gap < chars.length && isDigit(chars[j + gap])) {
         j += gap
         continue
       }
       break
     }
-    const digits = at.map((k) => normal[k]).join('')
+    const digits = at.map((k) => chars[k]).join('')
     // 🔴 EVERY MATCH IN THE RUN, NOT THE FIRST. My first version of this loop took one match and then
     // abandoned the whole run (`break` out of both loops, then `i = j`). Measured on my own rewrite,
     // before the review got to it: `<card A> <card B>` is ONE run — a single space between digits — so
@@ -195,6 +200,9 @@ export function scrubRevealedValues(text: string): string {
  * (second hand on #142, blocker 2).
  */
 export function isRevealedNumber(value: number): boolean {
-  if (!Number.isFinite(value) || !Number.isInteger(value) || value < 0) return false
-  return remembered.has(String(value))
+  if (!Number.isFinite(value) || !Number.isInteger(value)) return false
+  // ⚠️ THE SIGN IS NOT PART OF THE NUMBER. `-4242…` carries the card exactly as `4242…` does, and the
+  // first version rejected anything below zero — so a body with a negative ref passed it through (the
+  // review measured it). Compared on the digits, as everywhere else here.
+  return remembered.has(String(Math.abs(value)))
 }

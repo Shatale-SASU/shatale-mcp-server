@@ -70,7 +70,12 @@ export class ShataleApiError extends Error {
     this.code = err.code
     this.suggested_fix = scrubRevealedValues(err.suggested_fix)
     this.request_id = err.request_id === undefined ? undefined : scrubRevealedValues(err.request_id)
-    this.next_action = err.next_action
+    // The url too: it is built from upstream data and can carry a caller's id —
+    // `https://…/purchases/4242…` — and it is handed to the agent to open.
+    this.next_action =
+      err.next_action === undefined
+        ? undefined
+        : { ...err.next_action, url: scrubRevealedValues(err.next_action.url) }
     this.person_message =
       err.person_message === undefined ? undefined : scrubRevealedValues(err.person_message)
   }
