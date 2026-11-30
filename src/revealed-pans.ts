@@ -70,6 +70,9 @@ function normaliseWithMap(text: string): { chars: string[]; origin: number[] } {
 const remembered = new Set<string>()
 // The lengths present in `remembered`, so the one-pass search knows which windows to try.
 const rememberedLengths = new Set<number>()
+// The same numbers as DOUBLES, because a body is scrubbed after JSON.parse and the parse is where
+// precision goes (see isRevealedNumber).
+const rememberedAsNumbers = new Set<number>()
 
 /** Record a number this server handed to the agent, so it can be removed from everything else. */
 export function rememberRevealedPan(value: unknown): void {
@@ -80,12 +83,14 @@ export function rememberRevealedPan(value: unknown): void {
   if (digits.length < 12) return
   remembered.add(digits)
   rememberedLengths.add(digits.length)
+  rememberedAsNumbers.add(Number(digits))
 }
 
 /** Forget everything — for tests, and for a server that should not carry a number across sessions. */
 export function forgetRevealedPans(): void {
   remembered.clear()
   rememberedLengths.clear()
+  rememberedAsNumbers.clear()
 }
 
 /** How many numbers are remembered. Exported so a test can prove the memory filled, not assume it. */
@@ -201,8 +206,27 @@ export function scrubRevealedValues(text: string): string {
  */
 export function isRevealedNumber(value: number): boolean {
   if (!Number.isFinite(value) || !Number.isInteger(value)) return false
-  // ⚠️ THE SIGN IS NOT PART OF THE NUMBER. `-4242…` carries the card exactly as `4242…` does, and the
-  // first version rejected anything below zero — so a body with a negative ref passed it through (the
-  // review measured it). Compared on the digits, as everywhere else here.
-  return remembered.has(String(Math.abs(value)))
+  const abs = Math.abs(value)
+  // The sign is not part of the number: `-4242…` carries the card exactly as `4242…` does, and the first
+  // version rejected anything below zero — so a body with a negative ref passed through.
+  //
+  // 🔴 AND THE COMPARISON HAPPENS IN BOTH SPACES, BECAUSE THE PARSE IS WHERE PRECISION GOES. This scrub
+  // runs AFTER JSON.parse. A card above 2^53 (9 007 199 254 740 991) cannot survive that parse: the
+  // double holds a ROUNDED value, so `String(abs)` is not the digits we remembered, the string check
+  // misses — and the rounded number goes out carrying the first ~15 digits of a real card. Sixteen
+  // digits beginning with 4 or 5 are safely below the limit; what breaks are 17–19 digits (Maestro,
+  // UnionPay, the 19-digit Visa range) and any 16-digit number from 9007… up.
+  //
+  // So the remembered numbers are also kept as doubles: `Number(digits)` loses precision the same way
+  // the parse does, and the two rounded values meet. A neighbouring number that happens to round to the
+  // same double is scrubbed too — accepted deliberately (the review's call): removing one number too
+  // many is a cost, letting most of a card out is a breach.
+  //
+  // ⓘ AND THE COMPARISON IN NUMBER SPACE IS THE ONLY ONE NEEDED — the string check it replaced was kept
+  // at first and measured redundant, which is why it is gone rather than carried as a second clause. The
+  // reason it cannot ever catch anything extra: if `digits === String(abs)` then `Number(digits) === abs`,
+  // because reading back the decimal form of a double gives that same double. So "the string matches"
+  // implies "the number matches", never the reverse. (The TEXT scrub still needs the digit strings; it
+  // is this NUMBER door that needed only one of the two.)
+  return rememberedAsNumbers.has(abs)
 }

@@ -220,13 +220,18 @@ describe('the three doors the review found open (#142, class PAN)', () => {
       const out = redactPurchaseCard({ note: text }, ANY_OTHER_PATH) as { note: string }
       expect(out.note.replace(/[^0-9]/g, ''), name).not.toContain(CARD)
     }
-    // ✅ CONTROL: FOUR separators are too many, by the detector's own rule of three — so this is a floor
-    // on tolerance and not an appetite for anything that looks vaguely like a number.
+    // ✅ CONTROL: EXACTLY FOUR separators are too many, by the detector's own rule of three — so the
+    // tolerance is a floor and not an appetite for anything vaguely numeric.
+    //
+    // ⚠️ MY FIRST VERSION OF THIS CONTROL USED FIVE («  -  »: two spaces, a dash, two spaces) and so
+    // pinned nothing at the boundary: a mutant widening the gap from three to FOUR survived it. Measured,
+    // not reasoned — the mutant is what showed the control was in the wrong place.
     const four = redactPurchaseCard(
-      { note: `${CARD.slice(0, 4)}  -  ${CARD.slice(4, 8)}  -  ${CARD.slice(8, 12)}  -  ${CARD.slice(12)}` },
+      { note: `${CARD.slice(0, 4)} -  ${CARD.slice(4, 8)} -  ${CARD.slice(8, 12)} -  ${CARD.slice(12)}` },
       ANY_OTHER_PATH,
     ) as { note: string }
     expect(four.note).not.toContain(REMOVED_MARKER)
+    expect(four.note.replace(/[^0-9]/g, '')).toContain(CARD)
   })
 
   it('🔴 a negative number carries the card too, and the url of an error action', () => {
@@ -245,6 +250,45 @@ describe('the three doors the review found open (#142, class PAN)', () => {
     expect(err.next_action?.url.replace(/[^0-9]/g, '')).not.toContain(CARD)
     expect(err.next_action?.url).toContain(REMOVED_MARKER)
     expect(err.next_action?.type).toBe('open_url')
+  })
+
+  it('🔴 a number ABOVE 2^53, which JSON.parse rounds before the scrub ever sees it', () => {
+    // The scrub runs after JSON.parse, and that parse is where precision goes. A card above
+    // 9 007 199 254 740 991 cannot survive it: the double holds a ROUNDED value, so comparing
+    // String(abs) against the digits we remembered misses — and the rounded number leaves, carrying the
+    // first ~15 digits of a real card. Sixteen digits beginning with 4 or 5 are safely below the limit;
+    // 17–19 digits are not, and neither is a 16-digit number from 9007… up.
+    //
+    // ⚠️ THE BODY IS PARSED FROM RAW TEXT, NOT WRITTEN AS A LITERAL. A literal in this file would be
+    // rounded by the compiler before the test ran, so the case would measure a value the parse never
+    // produced — it would pass against the broken code too.
+    //
+    // ⚠️ The two values are SYNTHETIC, built from the documented test card's digits and from the limit
+    // itself: this repository is public and no real number may appear in it, and there is no documented
+    // 19-digit test card to borrow.
+    const long19 = '4242424242424242424'
+    const justAbove = '9007199254740993'
+    for (const [name, digits] of [
+      ['nineteen digits', long19],
+      ['sixteen digits just above 2^53', justAbove],
+    ] as const) {
+      forgetRevealedPans()
+      redactPurchaseCard({ pan: digits }, REVEAL_PATH)
+      expect(revealedPanCount(), name).toBe(1)
+      const body: unknown = JSON.parse(`{"ref": ${digits}, "note": "see ${digits}"}`)
+      const out = redactPurchaseCard(body, ANY_OTHER_PATH) as { ref: unknown; note: string }
+      expect(out.ref, name).toBe(REMOVED_MARKER)
+      // The string form is caught by the text scrub, which never lost any precision.
+      expect(out.note.replace(/[^0-9]/g, ''), name).not.toContain(digits)
+    }
+    // ✅ CONTROL: a number of a DIFFERENT magnitude that was never revealed is untouched — the comparison
+    // in number space must not turn into "anything large is a card".
+    forgetRevealedPans()
+    redactPurchaseCard({ pan: long19 }, REVEAL_PATH)
+    const other: unknown = JSON.parse('{"ref": 1234567890123456789}')
+    expect((other as { ref: number }).ref).toBe(1234567890123456789)
+    const kept = redactPurchaseCard(other, ANY_OTHER_PATH) as { ref: unknown }
+    expect(kept.ref).not.toBe(REMOVED_MARKER)
   })
 
   it('removes the LONGEST remembered number whole, when one sits inside another', () => {
