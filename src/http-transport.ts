@@ -1,3 +1,4 @@
+import { forLog } from './log-value.js'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { timingSafeEqual } from 'node:crypto'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
@@ -124,7 +125,9 @@ async function handle(
     await server.connect(transport)
     await transport.handleRequest(req, res)
   } catch (err) {
-    process.stderr.write(`[shatale-mcp] http request failed: ${(err as Error).message}\n`)
+    // Through forLog like every other outside value: this prints an ARBITRARY error's message, and a
+    // network failure's cause chain can carry the URL the caller's id was interpolated into.
+    process.stderr.write(`[shatale-mcp] http request failed: ${forLog((err as Error).message)}\n`)
     if (!res.headersSent) {
       const body = JSON.stringify({ error: 'internal_error' })
       res.writeHead(500, { 'content-type': 'application/json' })

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { forLog } from './log-value.js'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { resolveTransport } from './transport-choice.js'
@@ -579,7 +580,8 @@ export function createConfiguredServer(): Server {
 
 // F-009: Process-level error handling for JSON-RPC edge cases
 process.on('uncaughtException', (err) => {
-  console.error('MCP server error:', err.message)
+  // forLog: one line, escaped, and with a revealed number taken out (SHAT-8737).
+  console.error('MCP server error:', forLog(err.message))
   process.exit(1)
 })
 
@@ -654,6 +656,6 @@ function parsePort(raw: string | undefined): number {
 }
 
 main().catch((err) => {
-  process.stderr.write(`Fatal: ${err}\n`)
+  process.stderr.write(`Fatal: ${forLog(err)}\n`)
   process.exit(1)
 })

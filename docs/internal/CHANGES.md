@@ -6,6 +6,30 @@ History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
 
+## [2.1.6] — 2026-12-01
+- **A card number this server revealed to you is now removed from every other answer it gives.**
+  `reveal_card` hands the number to the caller that asked for it — that is what the tool is for. Until
+  now, the same number could come back in a FREE-TEXT field of a different tool's answer (a note, a memo,
+  an element of a list), because the scrub recognised a card by the NAME of the field it sat in. It is now
+  also recognised by its value: the exact number that was revealed, in any way it is written — run
+  together, in groups separated by spaces, dashes, dots, slashes or non-breaking spaces, in fullwidth
+  digits, or escaped as `\uXXXX` in a JSON body. The surrounding text is left as it is; only the number
+  is replaced.
+- **Wherever it sits, not only in a value.** The number is removed from the KEY of an object as well as
+  from text inside it, from a JSON number (sixteen digits fit one exactly), and from the texts of an
+  error — including the "not found" message, which repeats the identifier the caller sent. Two keys that
+  reduce to the same text both keep their values; nothing is dropped in silence.
+- **And removed from this server's own stderr.** A caller that passes a revealed number where an
+  identifier is expected no longer sees it echoed in the deprecation line. Ordinary identifiers are still
+  printed in full.
+- **Nothing else is touched.** A number this server did not reveal is left alone, and so is any other
+  digit sequence — an order reference of sixteen digits is not a card and is not treated as one. There is
+  no format guessing here: the server removes what it handed out, and only that.
+- **Cost does not grow with the number of cards a session has revealed.** The search walks the text once
+  and asks a set, rather than scanning the text once per remembered number: measured 0.1 ms for a
+  2000-character string whether one number is remembered or two thousand (it was 517 ms for two thousand
+  before the change).
+
 ## [2.1.5] — 2026-11-23
 - **Behaviour change.** `reveal_card` now requires `publisher_user_id`. A call without it is refused
   before any request is sent, with an argument error that names the field; a call that passes it is
