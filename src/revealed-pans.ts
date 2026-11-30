@@ -139,17 +139,35 @@ export function scrubRevealedValues(text: string): string {
       break
     }
     const digits = at.map((k) => normal[k]).join('')
-    // Longest first, so a number that is a prefix of another does not cut it in half.
-    let cut = false
-    for (const len of lengths) {
-      if (len > digits.length) continue
-      for (let a = 0; a + len <= digits.length; a += 1) {
+    // 🔴 EVERY MATCH IN THE RUN, NOT THE FIRST. My first version of this loop took one match and then
+    // abandoned the whole run (`break` out of both loops, then `i = j`). Measured on my own rewrite,
+    // before the review got to it: `<card A> <card B>` is ONE run — a single space between digits — so
+    // card B left verbatim, and so did the second copy of `<card A> <card A>`. A word between them hid
+    // the bug, because a letter ends the run and the next one started a fresh scan.
+    //
+    // So the scan walks the run from left to right: at each position the LONGEST remembered number wins
+    // (a number that is a prefix of another must not be cut in half), and after a match the window jumps
+    // past it and keeps going to the end of the run.
+    let a = 0
+    while (a < digits.length) {
+      let hit = 0
+      for (const len of lengths) {
+        if (a + len > digits.length) continue
         if (!remembered.has(digits.slice(a, a + len))) continue
-        cuts.push({ from: origin[at[a]], to: origin[at[a + len - 1] + 1] })
-        cut = true
+        hit = len
         break
       }
-      if (cut) break
+      if (hit === 0) {
+        a += 1
+        continue
+      }
+      cuts.push({ from: origin[at[a]], to: origin[at[a + hit - 1] + 1] })
+      // ⓘ `a += hit` rather than `a += 1` is SPEED, NOT BEHAVIOUR, and that is worth saying because a
+      // mutant that changes it survives every case here — correctly. Starting one digit later can only
+      // re-find a span overlapping the one just cut, and the merge below folds overlaps into one. So no
+      // test can tell the two apart by output, and none pretends to: the jump states the intent (this
+      // number is dealt with) and saves the rescan.
+      a += hit
     }
     i = j
   }

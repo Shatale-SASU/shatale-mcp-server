@@ -180,6 +180,31 @@ describe('the three doors the review found open (#142, class PAN)', () => {
     expect(Object.values(out).sort()).toEqual(['first', 'second'])
   })
 
+  it('🔴 removes EVERY number in one run of digits, not the first — found on my own rewrite', () => {
+    // Two cards with a single space between them are ONE run of digits, because the search tolerates up
+    // to three non-alphanumeric characters between digits (it must, or "4242 4242 4242 4242" would not
+    // match at all). The first version of the one-pass search took one match per run and skipped the
+    // rest of it, so the SECOND card left verbatim — and so did the second copy of the same card.
+    // A word between them hid it: a letter ends the run, and the next run was scanned afresh.
+    forgetRevealedPans()
+    redactPurchaseCard({ pan: CARD }, REVEAL_PATH)
+    redactPurchaseCard({ pan: OTHER }, REVEAL_PATH)
+    for (const [name, text] of [
+      ['space', `${CARD} ${OTHER}`],
+      ['dash', `${CARD}-${OTHER}`],
+      ['the same number twice', `${CARD} ${CARD}`],
+      ['three in a row', `${CARD} ${OTHER} ${CARD}`],
+      // ✅ CONTROL: a word between them is a different shape, and it worked even when the bug was there —
+      // so on its own it would have proved nothing.
+      ['a word between', `${CARD} and ${OTHER}`],
+    ] as const) {
+      const out = redactPurchaseCard({ note: text }, ANY_OTHER_PATH) as { note: string }
+      const digits = out.note.replace(/[^0-9]/g, '')
+      expect(digits, name).not.toContain(CARD)
+      expect(digits, name).not.toContain(OTHER)
+    }
+  })
+
   it('removes the LONGEST remembered number whole, when one sits inside another', () => {
     // ⚠️ NOT A LEAK, AND SAYING SO IS THE POINT. Two cards can be remembered whose digits overlap — the
     // thirteen-digit prefix of a sixteen-digit one. Shortest-first would cut the inner match and leave
