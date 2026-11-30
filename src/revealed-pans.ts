@@ -63,6 +63,8 @@ function normaliseWithMap(text: string): { normal: string; origin: number[] } {
 }
 
 const remembered = new Set<string>()
+// The lengths present in `remembered`, so the one-pass search knows which windows to try.
+const rememberedLengths = new Set<number>()
 
 /** Record a number this server handed to the agent, so it can be removed from everything else. */
 export function rememberRevealedPan(value: unknown): void {
@@ -72,11 +74,13 @@ export function rememberRevealedPan(value: unknown): void {
   // use is 12 digits (Maestro), and this module is for cards this platform issued.
   if (digits.length < 12) return
   remembered.add(digits)
+  rememberedLengths.add(digits.length)
 }
 
 /** Forget everything — for tests, and for a server that should not carry a number across sessions. */
 export function forgetRevealedPans(): void {
   remembered.clear()
+  rememberedLengths.clear()
 }
 
 /** How many numbers are remembered. Exported so a test can prove the memory filled, not assume it. */
@@ -92,27 +96,87 @@ export const REMOVED_MARKER = '[card number removed: it was revealed to you once
  */
 export function scrubRevealedValues(text: string): string {
   if (remembered.size === 0 || text.length === 0) return text
+  // ⚠️ ONE PASS OVER THE TEXT, AND THE COST DOES NOT GROW WITH THE NUMBER OF CARDS REMEMBERED.
+  //
+  // The first version built one regex per remembered number and scanned the text with each. Measured:
+  // 0.6 ms for one number, 21 ms for a hundred, 517 ms for 2001, against a 2000-character string — in a
+  // process shared by every caller of the HTTP transport. The review named it as a tail and asked for a
+  // cap; a cap is the wrong answer, because every form of it leaks. Refuse to add beyond N and number
+  // N+1 is never scrubbed; evict the oldest and the evicted one is never scrubbed. Both trade a bounded
+  // slowdown for an unbounded leak.
+  //
+  // So the search no longer iterates the numbers at all. It walks the text once, finds each RUN of digits
+  // (digits with up to three non-alphanumeric characters between them — the same tolerance the detector
+  // uses), and asks the SET whether any window of that run's digits is a number we handed out. Lookups,
+  // not scans: the lengths of the remembered numbers are a handful, the set is a hash.
+  const { normal, origin } = normaliseWithMap(text)
+  const cuts: Array<{ from: number; to: number }> = []
+  const lengths = [...rememberedLengths].sort((a, b) => b - a)
+
+  const isDigit = (c: string) => c >= '0' && c <= '9'
+  let i = 0
+  while (i < normal.length) {
+    if (!isDigit(normal[i])) {
+      i += 1
+      continue
+    }
+    // Collect the run: digit positions, and where it ends in the normalised text.
+    const at: number[] = []
+    let j = i
+    while (j < normal.length) {
+      if (isDigit(normal[j])) {
+        at.push(j)
+        j += 1
+        continue
+      }
+      // Up to three non-alphanumerics, and only if a digit follows them.
+      let gap = 0
+      while (gap < 3 && j + gap < normal.length && !/[\p{L}\p{N}]/u.test(normal[j + gap])) gap += 1
+      if (gap > 0 && j + gap < normal.length && isDigit(normal[j + gap])) {
+        j += gap
+        continue
+      }
+      break
+    }
+    const digits = at.map((k) => normal[k]).join('')
+    // Longest first, so a number that is a prefix of another does not cut it in half.
+    let cut = false
+    for (const len of lengths) {
+      if (len > digits.length) continue
+      for (let a = 0; a + len <= digits.length; a += 1) {
+        if (!remembered.has(digits.slice(a, a + len))) continue
+        cuts.push({ from: origin[at[a]], to: origin[at[a + len - 1] + 1] })
+        cut = true
+        break
+      }
+      if (cut) break
+    }
+    i = j
+  }
+  if (cuts.length === 0) return text
+  cuts.sort((a, b) => a.from - b.from || b.to - a.to)
+  const merged: Array<{ from: number; to: number }> = []
+  for (const cut of cuts) {
+    const last = merged[merged.length - 1]
+    if (last && cut.from <= last.to) last.to = Math.max(last.to, cut.to)
+    else merged.push({ ...cut })
+  }
   let out = text
-  for (const digits of remembered) {
-    out = removeOne(out, digits)
+  for (let k = merged.length - 1; k >= 0; k -= 1) {
+    out = out.slice(0, merged[k].from) + REMOVED_MARKER + out.slice(merged[k].to)
   }
   return out
 }
 
-function removeOne(text: string, digits: string): string {
-  const { normal, origin } = normaliseWithMap(text)
-  const re = new RegExp(digits.split('').join(BETWEEN_DIGITS), 'gu')
-  let match: RegExpExecArray | null
-  const cuts: Array<{ from: number; to: number }> = []
-  while ((match = re.exec(normal)) !== null) {
-    cuts.push({ from: origin[match.index], to: origin[match.index + match[0].length] })
-    // A zero-length match cannot happen (the pattern holds at least one digit), so no manual advance.
-  }
-  if (cuts.length === 0) return text
-  // Spliced from the end, so earlier offsets stay valid.
-  let out = text
-  for (let k = cuts.length - 1; k >= 0; k -= 1) {
-    out = out.slice(0, cuts[k].from) + REMOVED_MARKER + out.slice(cuts[k].to)
-  }
-  return out
+/**
+ * A number — a JSON number, not a string — that is one of the remembered ones.
+ *
+ * 🔴 SIXTEEN DIGITS FIT IN A JAVASCRIPT NUMBER EXACTLY, and that is why this exists: a card beginning
+ * with 4 or 5 is below 2^53, so `ref: 4242424242424242` in a body holds the card with no loss at all.
+ * The first version of the scrub looked at `typeof node === 'string'` and walked straight past it
+ * (second hand on #142, blocker 2).
+ */
+export function isRevealedNumber(value: number): boolean {
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value < 0) return false
+  return remembered.has(String(value))
 }

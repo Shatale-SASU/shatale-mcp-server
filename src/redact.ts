@@ -58,7 +58,12 @@
  * derived before the deletion so an agent can still tell two cards apart.
  */
 
-import { rememberRevealedPan, scrubRevealedValues } from './revealed-pans.js'
+import {
+  isRevealedNumber,
+  rememberRevealedPan,
+  REMOVED_MARKER,
+  scrubRevealedValues,
+} from './revealed-pans.js'
 
 // Strip PAN and CVV from anything a tool is about to hand back.
 //
@@ -191,6 +196,10 @@ function scrub(node: unknown, depth: number, done: WeakMap<object, unknown>): un
   // that (SHAT-4307's cycle case) caught it. One walk, one cycle map — and a string is scrubbed where it
   // is met, which also means every string is covered, not only the ones a second walk would reach.
   if (typeof node === 'string') return scrubRevealedValues(node)
+  // 🔴 A JSON NUMBER CARRIES A CARD EXACTLY. Sixteen digits starting with 4 or 5 are below 2^53, so
+  // `ref: 4242424242424242` in a body is the card with nothing lost — and the first version of this
+  // walked past it, because it only looked at strings (second hand on #142, blocker 2).
+  if (typeof node === 'number') return isRevealedNumber(node) ? REMOVED_MARKER : node
   if (!node || typeof node !== 'object') return node
   if (depth > SCRUB_MAX_DEPTH) return TOO_DEEP_MARKER
   if (done.has(node)) return done.get(node)
@@ -205,7 +214,24 @@ function scrub(node: unknown, depth: number, done: WeakMap<object, unknown>): un
   const o = node as Record<string, unknown>
   const out: Record<string, unknown> = {}
   done.set(node, out)
-  for (const k of Object.keys(o)) out[k] = scrub(o[k], depth + 1, done)
+  for (const k of Object.keys(o)) {
+    // 🔴 THE KEY IS SCRUBBED TOO. `{metadata: {"4242…": "x"}}` kept the card in the key, in all ten
+    // spellings, because this line used to be `out[k] = scrub(o[k], …)` — the value went through the
+    // scrub and the key was copied (second hand on #142, blocker 1; the scrubbed values beside the
+    // surviving key were the control that the instrument worked).
+    //
+    // ⚠️ AND A COLLISION IS NOT DROPPED SILENTLY. Two keys can scrub to the same text — "4242…" and
+    // "4242… " both become the marker — and `out[key] = …` would keep the last and lose the rest without
+    // a word. A reader who sees one field cannot know a second was removed, so the later ones are kept
+    // under the marker with a counter. The data stays; only the number is gone.
+    let key = scrubRevealedValues(k)
+    if (key !== k && Object.prototype.hasOwnProperty.call(out, key)) {
+      let n = 2
+      while (Object.prototype.hasOwnProperty.call(out, `${key} (${n})`)) n += 1
+      key = `${key} (${n})`
+    }
+    out[key] = scrub(o[k], depth + 1, done)
+  }
 
   if (isCardish(o)) {
     const pan = panOf(o)

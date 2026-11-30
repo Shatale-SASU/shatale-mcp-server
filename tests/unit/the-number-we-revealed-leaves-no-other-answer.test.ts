@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { redactPurchaseCard } from '../../src/redact.js'
 import { forLog } from '../../src/log-value.js'
+import { ShataleApiError } from '../../src/errors.js'
 import {
   forgetRevealedPans,
   revealedPanCount,
@@ -141,5 +142,96 @@ describe('the number reveal_card handed out', () => {
     forgetRevealedPans()
     expect(revealedPanCount()).toBe(0)
     expect(scrubRevealedValues(`note ${CARD}`)).toBe(`note ${CARD}`)
+  })
+})
+
+describe('the three doors the review found open (#142, class PAN)', () => {
+  beforeEach(forgetRevealedPans)
+
+  it('🔴 1. the number in a KEY, not a value — in every spelling', () => {
+    // `out[k] = scrub(o[k], …)` scrubbed the value and COPIED the key, so `{metadata: {"4242…": "x"}}`
+    // came back whole. The scrubbed values beside the surviving key were what proved the instrument
+    // worked and the key was simply never read.
+    for (const spelling of SPELLINGS) {
+      forgetRevealedPans()
+      reveal()
+      const body = { metadata: { [spelling.text]: 'x' } }
+      const out = redactPurchaseCard(body, ANY_OTHER_PATH) as { metadata: Record<string, unknown> }
+      const keys = Object.keys(out.metadata)
+      expect(JSON.stringify(keys).replace(/[^0-9]/g, ''), spelling.name).not.toContain(CARD)
+      expect(keys[0], spelling.name).toContain(REMOVED_MARKER)
+      expect(out.metadata[keys[0]], spelling.name).toBe('x')
+    }
+  })
+
+  it('🔴 1b. two keys that scrub to the same text keep BOTH values', () => {
+    reveal()
+    // Without this, `out[key] = …` would keep the last and drop the rest in silence — and a reader
+    // seeing one field cannot know a second was taken away.
+    //
+    // ⚠️ THE TWO KEYS MUST SCRUB TO THE SAME TEXT, WHICH MY FIRST VERSION OF THIS CASE DID NOT ARRANGE.
+    // It used `CARD` and `` `${CARD} ` `` — a trailing space survives the scrub, so the keys stayed
+    // DIFFERENT, no collision happened, and the case passed without ever reaching the counter. The
+    // mutant that removes the counter survived, and that is how the mistake surfaced. These two are the
+    // whole key in both spellings, so both become exactly the marker.
+    const body = { [CARD]: 'first', [grouped(CARD, ' ')]: 'second' }
+    const out = redactPurchaseCard(body, ANY_OTHER_PATH) as Record<string, unknown>
+    expect(Object.keys(out)).toHaveLength(2)
+    expect(Object.values(out).sort()).toEqual(['first', 'second'])
+  })
+
+  it('removes the LONGEST remembered number whole, when one sits inside another', () => {
+    // ⚠️ NOT A LEAK, AND SAYING SO IS THE POINT. Two cards can be remembered whose digits overlap — the
+    // thirteen-digit prefix of a sixteen-digit one. Shortest-first would cut the inner match and leave
+    // the outer number's last three digits standing: fewer than the last four this platform already
+    // shows on purpose, so nothing is disclosed by it. What it does leave is a RAGGED answer and an
+    // order-dependent one — which of two cards is removed whole would depend on the order a Set happens
+    // to iterate. A surviving mutant pointed at this, and it is pinned as behaviour, not sold as a fix.
+    forgetRevealedPans()
+    redactPurchaseCard({ pan: CARD }, REVEAL_PATH)
+    redactPurchaseCard({ pan: CARD.slice(0, 13) }, REVEAL_PATH)
+    expect(revealedPanCount()).toBe(2)
+    const out = redactPurchaseCard({ note: `ref ${CARD} end` }, ANY_OTHER_PATH) as { note: string }
+    expect(out.note).toBe(`ref ${REMOVED_MARKER} end`)
+  })
+
+  it('🔴 2. the number as a JSON NUMBER, which holds it exactly', () => {
+    reveal()
+    // Sixteen digits starting with 4 are below 2^53, so nothing is lost in the conversion — the scrub
+    // simply never looked at numbers.
+    const body = { ref: Number(CARD), nested: [{ also: Number(CARD) }], unrelated: 42 }
+    const out = redactPurchaseCard(body, ANY_OTHER_PATH) as typeof body
+    expect(out.ref).toBe(REMOVED_MARKER)
+    expect(out.nested[0].also).toBe(REMOVED_MARKER)
+    // ✅ CONTROL: an ordinary number is untouched, and so is a number we never revealed.
+    expect(out.unrelated).toBe(42)
+    const other = redactPurchaseCard({ ref: Number(OTHER) }, ANY_OTHER_PATH) as { ref: unknown }
+    expect(other.ref).toBe(Number(OTHER))
+  })
+
+  it("🔴 3. the error message that repeats the caller's id", () => {
+    reveal()
+    // «Resource not found (GET /v1/purchases/4242…).» — the path carries the id, the id was the card,
+    // and the error branch never meets the response scrub. Scrubbed in the constructor, so no builder of
+    // an error can forget.
+    const err = new ShataleApiError({
+      code: 'not_found',
+      message: `Resource not found (GET /v1/purchases/${CARD}).`,
+      suggested_fix: `Check the id ${CARD} and try again.`,
+      person_message: `We could not find ${CARD}.`,
+      request_id: `req-${CARD}`,
+    })
+    for (const [name, text] of [
+      ['message', err.message],
+      ['suggested_fix', err.suggested_fix],
+      ['person_message', err.person_message ?? ''],
+      ['request_id', err.request_id ?? ''],
+    ] as const) {
+      expect(text.replace(/[^0-9]/g, ''), name).not.toContain(CARD)
+      expect(text, name).toContain(REMOVED_MARKER)
+    }
+    // ✅ CONTROL: the rest of the sentence survives — this removes a number, not an error.
+    expect(err.message).toContain('Resource not found')
+    expect(err.code).toBe('not_found')
   })
 })

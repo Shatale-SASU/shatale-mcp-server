@@ -1,3 +1,4 @@
+import { scrubRevealedValues } from './revealed-pans.js'
 import { jsonResult, type ToolCallResult } from './types.js'
 
 /**
@@ -52,14 +53,26 @@ export class ShataleApiError extends Error {
   readonly next_action?: { type: 'open_url'; url: string }
   readonly person_message?: string
 
+  // 🔴 EVERY TEXT OF AN ERROR IS SCRUBBED HERE, IN THE CONSTRUCTOR, AND NOT AT THE PLACES THAT BUILD ONE.
+  //
+  // The not-found message interpolates the path, and the path interpolates the caller's id: a caller that
+  // passes a revealed number as a purchase id was told «Resource not found (GET /v1/purchases/4242…).»
+  // The error branch never meets the response scrub, so the number came back by this door while every
+  // other one was shut (second hand on #142, blocker 3).
+  //
+  // Fixing mapHttpError alone would have left the next builder of an error to leak again — the same
+  // argument reveal.ts makes about the response scrub, and log-value.ts about stderr. One door each.
+  // `person_message` is included: it is an upstream string passed to the agent verbatim, which the
+  // review named as a tail of its own.
   constructor(err: StructuredError) {
-    super(err.message)
+    super(scrubRevealedValues(err.message))
     this.name = 'ShataleApiError'
     this.code = err.code
-    this.suggested_fix = err.suggested_fix
-    this.request_id = err.request_id
+    this.suggested_fix = scrubRevealedValues(err.suggested_fix)
+    this.request_id = err.request_id === undefined ? undefined : scrubRevealedValues(err.request_id)
     this.next_action = err.next_action
-    this.person_message = err.person_message
+    this.person_message =
+      err.person_message === undefined ? undefined : scrubRevealedValues(err.person_message)
   }
 
   toStructured(): StructuredError {
