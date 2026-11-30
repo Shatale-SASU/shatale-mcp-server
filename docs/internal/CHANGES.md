@@ -6,6 +6,22 @@ History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
 
+## [2.1.6] — 2026-12-01
+- **A card number this server revealed to you is now removed from every other answer it gives.**
+  `reveal_card` hands the number to the caller that asked for it — that is what the tool is for. Until
+  now, the same number could come back in a FREE-TEXT field of a different tool's answer (a note, a memo,
+  an element of a list), because the scrub recognised a card by the NAME of the field it sat in. It is now
+  also recognised by its value: the exact number that was revealed, in any way it is written — run
+  together, in groups separated by spaces, dashes, dots, slashes or non-breaking spaces, in fullwidth
+  digits, or escaped as `\uXXXX` in a JSON body. The surrounding text is left as it is; only the number
+  is replaced.
+- **And removed from this server's own stderr.** A caller that passes a revealed number where an
+  identifier is expected no longer sees it echoed in the deprecation line. Ordinary identifiers are still
+  printed in full.
+- **Nothing else is touched.** A number this server did not reveal is left alone, and so is any other
+  digit sequence — an order reference of sixteen digits is not a card and is not treated as one. There is
+  no format guessing here: the server removes what it handed out, and only that.
+
 ## [2.1.5] — 2026-11-23
 - **Behaviour change.** `reveal_card` now requires `publisher_user_id`. A call without it is refused
   before any request is sent, with an argument error that names the field; a call that passes it is

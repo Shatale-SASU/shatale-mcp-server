@@ -58,6 +58,8 @@
  * derived before the deletion so an agent can still tell two cards apart.
  */
 
+import { rememberRevealedPan, scrubRevealedValues } from './revealed-pans.js'
+
 // Strip PAN and CVV from anything a tool is about to hand back.
 //
 // This used to reach exactly one shape — `payment.card` — while guest.ts told readers a raw PAN is
@@ -109,9 +111,33 @@ export function pathReturnsOurCard(path: string): boolean {
 }
 
 export function redactPurchaseCard(result: unknown, path?: string): unknown {
-  if (path !== undefined && pathReturnsOurCard(path)) return result
+  if (path !== undefined && pathReturnsOurCard(path)) {
+    // 🔴 THE ONE PLACE A NUMBER LEGITIMATELY LEAVES — so it is the one place to remember it. The agent
+    // needs this PAN; that is the product. What it must not get is the SAME number arriving later in
+    // some other answer's free text, where nothing in the body says it is a card.
+    rememberCardsIn(result, 0)
+    return result
+  }
+  // Two scrubs, two questions. By KEY: is this field a card number (number, card_number, pan, cvv, cvc)?
+  // By VALUE: is this text one of the numbers we handed out, in any spelling? A field called `note` or
+  // `metadata.memo` answers no to the first and yes to the second — measured leaking in all ten
+  // spellings by the canary in shatale-api (SHAT-8737).
   return scrub(result, 0, new WeakMap())
 }
+
+/** Walk an allowlisted response and remember every card number in it. Depth-limited like the scrub. */
+function rememberCardsIn(node: unknown, depth: number): void {
+  if (!node || typeof node !== 'object' || depth > SCRUB_MAX_DEPTH) return
+  if (Array.isArray(node)) {
+    for (const v of node) rememberCardsIn(v, depth + 1)
+    return
+  }
+  const o = node as Record<string, unknown>
+  const pan = panOf(o)
+  if (pan !== undefined) rememberRevealedPan(pan)
+  for (const k of Object.keys(o)) rememberCardsIn(o[k], depth + 1)
+}
+
 
 const CARD_NOTE =
   'Raw PAN/CVV are withheld from the agent context (PCI). Retrieve the card out-of-band ' +
@@ -159,6 +185,12 @@ export const TOO_DEEP_MARKER =
 // hands the scrub an object graph can. The map now records the COPY before descending, so a second
 // visit (and a cycle closing on an ancestor still being built) receives the scrubbed one.
 function scrub(node: unknown, depth: number, done: WeakMap<object, unknown>): unknown {
+  // 🔴 THE VALUE SCRUB RIDES THIS WALK, IT DOES NOT GET ITS OWN. My first version ran a second pass over
+  // the result, and it broke the cycle invariant this walk keeps so carefully: the second pass built new
+  // objects without a WeakMap, so `out.wrap.self` no longer pointed at the scrubbed copy. The test for
+  // that (SHAT-4307's cycle case) caught it. One walk, one cycle map — and a string is scrubbed where it
+  // is met, which also means every string is covered, not only the ones a second walk would reach.
+  if (typeof node === 'string') return scrubRevealedValues(node)
   if (!node || typeof node !== 'object') return node
   if (depth > SCRUB_MAX_DEPTH) return TOO_DEEP_MARKER
   if (done.has(node)) return done.get(node)
