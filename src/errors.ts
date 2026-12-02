@@ -193,6 +193,17 @@ const FORWARDED_CODES: Record<string, { message: string; suggested_fix: string }
       'will be handed out for it. Nothing was taken from the person and nothing is held. Tell the person ' +
       'the purchase could not be paid; where this refusal carries a person_message, use its words.',
   },
+  // 10804 step 2 (410 on the purchase doors). The agent's spending policy is archived: a state that does
+  // not end by itself, and not a read failure (that one is not forwarded and keeps the generic envelope).
+  // Without this entry the refusal reached the agent as the generic envelope, whose advice ends in «then
+  // retry» — and a retry here never succeeds. The agent cannot give itself a policy, so the advice is to
+  // tell the person. Words: Voland, 02.12.2026, written for the agent; the API's own suggestedFix for the
+  // same code speaks to the publisher reading JSON and is deliberately different. EDIT BOTH.
+  policy_archived: {
+    message: "This agent's spending policy has been archived, so it can't make purchases.",
+    suggested_fix:
+      "Don't retry. Tell the person you act for that this agent's publisher needs to give it a new policy or remove the agent.",
+  },
 }
 
 /**

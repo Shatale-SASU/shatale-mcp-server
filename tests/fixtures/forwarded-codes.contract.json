@@ -46,6 +46,7 @@
     "plan_agent_in_testing",
     "plan_not_for_sale",
     "plan_terms_changed",
+    "policy_archived",
     "profile_field_required",
     "purchase_terminal",
     "rate_limited",
@@ -85,6 +86,7 @@
     "currency_mismatch_hold_stands",
     "currency_mismatch_purchase_canceled",
     "page_currency_not_convertible",
+    "policy_archived",
     "sandbox_no_pan",
     "unresolved_payment_on_a_failed_purchase"
   ]
