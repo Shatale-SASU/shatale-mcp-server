@@ -5,6 +5,12 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A purchase refused because the agent's spending policy is archived now says so.** The API answers such
+  a purchase with the code `policy_archived`. It used to reach the agent as the generic refusal, whose advice
+  ends in "then retry" — and a retry never succeeds here, because an archived policy does not come back on
+  its own. The agent now gets its own message and advice: do not retry, and tell the person that the agent's
+  publisher needs to give it a new policy or remove the agent. The shared list of forwarded codes gains this
+  one entry.
 
 ## [2.1.6] — 2026-12-01
 - **A card number this server revealed to you is now removed from every other answer it gives.**
