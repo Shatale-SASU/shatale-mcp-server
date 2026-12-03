@@ -25,7 +25,6 @@
     "export_too_large",
     "forbidden",
     "gateway_not_available",
-    "gone",
     "idempotency_key_conflict",
     "immediate_start_required",
     "internal_error",
