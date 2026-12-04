@@ -4,7 +4,7 @@ import { connect as tlsConnect } from 'node:tls'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
-  AUTHORIZATION_SERVER, HostedApi, PUBLIC_URL, RESOURCE_METADATA_URL, SERVICE_SECRET, freePort, hostedEnv, httpsCall,
+  AUTHORIZATION_SERVER, HostedApi, PUBLIC_URL, RESOURCE_METADATA_URL, SERVICE_IDENTITY, freePort, hostedEnv, httpsCall,
   listTools, makeTestCert, mcpCall, rpcResult, runToExit, startHostedProcess, toolCall,
   type HostedProcess, type HttpsAnswer, type TestCert,
 } from '../harness/hostedServer'
@@ -103,13 +103,13 @@ describe('hosted mode: the person\'s token is relayed, never written', () => {
     const r = api.requests[0]
     expect(r.path).toBe('/v1/purchases/pur_one')
     expect(r.authorization).toBe('Bearer sp_at_person_one')
-    expect(r.identity).toBe(SERVICE_SECRET)
+    expect(r.identity).toBe(SERVICE_IDENTITY)
     expect(r.via).toBe('mcp')
     expect(r.requestId).toBe(a.headers['x-request-id'])
     // The person is the grant's: nothing names one.
     expect(r.query).toEqual({})
     expect(hosted.stdout() + hosted.stderr()).not.toContain('sp_at_person_one')
-    expect(hosted.stdout() + hosted.stderr()).not.toContain(SERVICE_SECRET)
+    expect(hosted.stdout() + hosted.stderr()).not.toContain(SERVICE_IDENTITY)
   })
 
   test('the roster offers no person or agent field, and a call that sends one is refused before anything is relayed', async () => {
@@ -343,7 +343,7 @@ describe('hosted mode: the refusals to start', () => {
     expect(r.status, r.stderr).toBe(1)
     expect(r.stderr).toMatch(says)
     // A refusal never quotes the material it refused.
-    expect(r.stderr).not.toContain(SERVICE_SECRET)
+    expect(r.stderr).not.toContain(SERVICE_IDENTITY)
     expect(r.stderr).not.toContain('PRIVATE KEY')
     expect(r.stderr).not.toContain('sk_sandbox_0000')
   }
@@ -363,10 +363,10 @@ describe('hosted mode: the refusals to start', () => {
     refuses({ SHATALE_MCP_AUTHORIZATION_SERVER: undefined }, /SHATALE_MCP_AUTHORIZATION_SERVER is required/)
   })
   test('hosted mode refuses to start without its service identity', () => {
-    refuses({ SHATALE_MCP_SERVICE_SECRET: undefined }, /needs its service identity/)
+    refuses({ SHATALE_MCP_SERVICE_IDENTITY: undefined }, /needs its service identity/)
   })
   test('hosted mode refuses to start with a placeholder service identity', () => {
-    refuses({ SHATALE_MCP_SERVICE_SECRET: 'short' }, /needs its service identity/)
+    refuses({ SHATALE_MCP_SERVICE_IDENTITY: 'short' }, /needs its service identity/)
   })
   test('hosted mode refuses to start without its own TLS certificate', () => {
     refuses({ SHATALE_MCP_TLS_CERT: undefined, SHATALE_MCP_TLS_KEY: undefined }, /refuses to start without its own TLS certificate/)

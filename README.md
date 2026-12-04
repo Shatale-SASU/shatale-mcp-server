@@ -170,7 +170,7 @@ fallback.
 | `SHATALE_MCP_HOSTED` | `1` to start the hosted server. Unset (or `0`) for the ordinary one. Any other value is refused. |
 | `SHATALE_MCP_PUBLIC_URL` | The server's public `https://` URL — the protected resource. |
 | `SHATALE_MCP_AUTHORIZATION_SERVER` | The authorization server's issuer, `https://`, exactly as its metadata names it. |
-| `SHATALE_MCP_SERVICE_SECRET` | The server's identity towards the Shatale API (at least 32 characters). |
+| `SHATALE_MCP_SERVICE_IDENTITY` | The server's identity towards the Shatale API (at least 32 characters). |
 | `SHATALE_MCP_TLS_CERT`, `SHATALE_MCP_TLS_KEY` | PEM certificate and key the server serves TLS with. |
 | `SHATALE_MCP_HTTP_HOST`, `SHATALE_MCP_HTTP_PORT` | Where it listens (as above). |
 

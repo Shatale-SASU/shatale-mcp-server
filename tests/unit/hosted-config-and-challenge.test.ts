@@ -25,7 +25,7 @@ describe('the hosted configuration', () => {
   const base = {
     SHATALE_MCP_PUBLIC_URL: 'https://mcp.example.test',
     SHATALE_MCP_AUTHORIZATION_SERVER: 'https://api.example.test',
-    SHATALE_MCP_SERVICE_SECRET: 'svc_unit_identity_0123456789abcdefghijkl',
+    SHATALE_MCP_SERVICE_IDENTITY: 'svc_unit_identity_0123456789abcdefghijkl',
     SHATALE_MCP_TLS_CERT: PEM,
     SHATALE_MCP_TLS_KEY: PEM,
   }

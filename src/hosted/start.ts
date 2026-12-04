@@ -37,7 +37,7 @@ export async function startHosted(options: HostedStartOptions): Promise<void> {
     resourceMetadataUrl: config.resourceMetadataUrl,
     authorizationServer: config.authorizationServer,
     apiBase: options.apiBase,
-    identity: headerSecretIdentity(config.serviceSecret),
+    identity: headerSecretIdentity(config.serviceIdentity),
     tlsCert: config.tlsCert,
     tlsKey: config.tlsKey,
     host: config.host,

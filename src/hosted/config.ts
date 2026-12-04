@@ -8,7 +8,7 @@ import { createSecureContext } from 'node:tls'
  * passes it to the Shatale API together with its own service identity. It holds no key of its own.
  *
  * ⚠️ EVERY REFUSAL NAMES THE VARIABLE AND NEVER THE VALUE. A URL can carry credentials in its userinfo, and
- * three of these variables ARE credentials (the service secret, the TLS key) — a start message that quotes
+ * three of these variables ARE credentials (the service identity, the TLS key) — a start message that quotes
  * them would copy a secret into whatever collects this process's stderr.
  */
 
@@ -20,7 +20,7 @@ export interface HostedConfig {
   /** The Shatale authorization server's issuer, exactly as its own metadata names it. */
   authorizationServer: string
   /** This server's service identity towards the API. A secret. */
-  serviceSecret: string
+  serviceIdentity: string
   /** PEM certificate and key this process serves TLS with. Secrets. */
   tlsCert: string
   tlsKey: string
@@ -30,8 +30,8 @@ export interface HostedConfig {
 
 export type HostedConfigResult = { ok: true; config: HostedConfig } | { ok: false; error: string }
 
-/** The service secret is compared by the API; anything shorter than this is a placeholder, not a secret. */
-export const MIN_SERVICE_SECRET_LENGTH = 32
+/** The service identity is compared by the API; anything shorter than this is a placeholder, not a secret. */
+export const MIN_SERVICE_IDENTITY_LENGTH = 32
 
 const WELL_KNOWN_PRM = '/.well-known/oauth-protected-resource'
 
@@ -90,13 +90,13 @@ export function readHostedConfig(env: NodeJS.ProcessEnv): HostedConfigResult {
   const as = httpsUrl('SHATALE_MCP_AUTHORIZATION_SERVER', env.SHATALE_MCP_AUTHORIZATION_SERVER)
   if (!as.ok) return as
 
-  const secret = env.SHATALE_MCP_SERVICE_SECRET ?? ''
-  if (secret.length < MIN_SERVICE_SECRET_LENGTH || /\s/.test(secret)) {
+  const secret = env.SHATALE_MCP_SERVICE_IDENTITY ?? ''
+  if (secret.length < MIN_SERVICE_IDENTITY_LENGTH || /\s/.test(secret)) {
     return {
       ok: false,
       error:
-        `hosted mode needs its service identity: SHATALE_MCP_SERVICE_SECRET, at least ${MIN_SERVICE_SECRET_LENGTH} ` +
-        'characters without spaces. Without it the API refuses every person token this server relays.',
+        `hosted mode needs its service identity: SHATALE_MCP_SERVICE_IDENTITY, at least ${MIN_SERVICE_IDENTITY_LENGTH} ` +
+        'characters without spaces.',
     }
   }
 
@@ -132,7 +132,7 @@ export function readHostedConfig(env: NodeJS.ProcessEnv): HostedConfigResult {
       publicUrl: env.SHATALE_MCP_PUBLIC_URL!.trim(),
       resourceMetadataUrl: resourceMetadataUrlFor(pub.url),
       authorizationServer: env.SHATALE_MCP_AUTHORIZATION_SERVER!.trim(),
-      serviceSecret: secret,
+      serviceIdentity: secret,
       tlsCert: cert,
       tlsKey: key,
       host: env.SHATALE_MCP_HTTP_HOST?.trim() || '127.0.0.1',

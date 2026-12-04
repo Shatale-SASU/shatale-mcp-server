@@ -21,7 +21,7 @@ export const PUBLIC_URL = 'https://mcp.example.test'
 export const AUTHORIZATION_SERVER = 'https://api.example.test'
 export const RESOURCE_METADATA_URL = `${PUBLIC_URL}/.well-known/oauth-protected-resource`
 /** Not a real secret: the hosted server compares nothing with it, the stand-in API only records it. */
-export const SERVICE_SECRET = 'svc_test_identity_0123456789abcdefghijklmnop'
+export const SERVICE_IDENTITY = 'svc_test_identity_0123456789abcdefghijklmnop'
 
 export interface TestCert {
   cert: string
@@ -66,7 +66,7 @@ export function hostedEnv(cert: TestCert, apiUrl: string, port: number, extra: R
     SHATALE_API_URL: apiUrl,
     SHATALE_MCP_PUBLIC_URL: PUBLIC_URL,
     SHATALE_MCP_AUTHORIZATION_SERVER: AUTHORIZATION_SERVER,
-    SHATALE_MCP_SERVICE_SECRET: SERVICE_SECRET,
+    SHATALE_MCP_SERVICE_IDENTITY: SERVICE_IDENTITY,
     SHATALE_MCP_TLS_CERT: cert.cert,
     SHATALE_MCP_TLS_KEY: cert.key,
     SHATALE_MCP_HTTP_PORT: String(port),
