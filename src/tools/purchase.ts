@@ -81,9 +81,20 @@ export interface PurchaseToolOptions {
    * invitation to re-wire the refusal it used to carry.
    */
   isSandbox: boolean
+  /**
+   * The HOSTED server. The person and the agent are the ones the request's token was granted
+   * for, and the API takes them from the grant: request_purchase does not
+   * ask for them, and the reads deprecate nothing and write nothing.
+   */
+  hosted?: boolean
 }
 
+// The same purchase without the two fields the grant decides. Derived from the one schema, so a
+// rule added to an amount or a currency cannot hold on one server and not on the other.
+const hostedRequestPurchaseSchema = requestPurchaseSchema.omit({ publisher_user_id: true, agent_id: true })
+
 export function createPurchaseTools(client: ShataleClient, options: PurchaseToolOptions): ToolModule {
+  const hosted = options.hosted === true
   return {
     tools: [
       {
@@ -231,7 +242,9 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
     handlers: {
       request_purchase: async (args) => {
         // F-003: Validate input with zod
-        const parsed = requestPurchaseSchema.safeParse(args)
+        const parsed = hosted
+          ? hostedRequestPurchaseSchema.safeParse(args)
+          : requestPurchaseSchema.safeParse(args)
         if (!parsed.success) {
           return textResult(`Invalid input: ${parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join(', ')}`, true)
         }
@@ -263,9 +276,11 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
         // published package, and a recipe quoted verbatim is a recipe someone can follow.)
         try {
           const input = parsed.data
+          // Absent in the hosted server: the API takes both from the grant, and none is sent.
+          const named = input as { publisher_user_id?: string; agent_id?: string }
           const result = await client.requestPurchase({
-            publisher_user_id: input.publisher_user_id,
-            agent_id: input.agent_id,
+            publisher_user_id: hosted ? undefined : named.publisher_user_id,
+            agent_id: hosted ? undefined : named.agent_id,
             merchant: input.merchant,
             amount: input.amount,
             currency: input.currency,
@@ -300,7 +315,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
         const id = requireId(args, 'purchase_id')
         if (!id.ok) return id.result
         // SHAT-4788: the person, read ONCE per call (one stderr line, not one per poll below).
-        const who = readPerson(args, 'await_purchase_approval', id.value)
+        const who = readPerson(args, 'await_purchase_approval', id.value, hosted)
         if (!who.ok) return who.result
 
         // Without a listener: stay inside the SDK's 60s default. With one: a few minutes, then hand
@@ -318,12 +333,13 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
                 jsonResult(withUnknownOutcomeNamed(result)),
                 'await_purchase_approval',
                 who.person,
+                hosted,
               )
             }
             if (Date.now() >= deadline) {
               // Not a failure: nobody has answered yet. Saying so, and being callable again, is what
               // keeps this honest when the host gives us less time than the person takes.
-              return markServedWithoutPerson(jsonResult(result), 'await_purchase_approval', who.person)
+              return markServedWithoutPerson(jsonResult(result), 'await_purchase_approval', who.person, hosted)
             }
             await ctx?.reportProgress('waiting for the account holder to answer')
 
@@ -341,7 +357,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       get_purchase_status: async (args) => {
         const id = requireId(args, 'purchase_id')
         if (!id.ok) return id.result
-        const who = readPerson(args, 'get_purchase_status', id.value)
+        const who = readPerson(args, 'get_purchase_status', id.value, hosted)
         if (!who.ok) return who.result
         try {
           const result = await client.getPurchaseStatus(id.value, who.person)
@@ -352,7 +368,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
           // card", AND THAT STOPPED BEING TRUE IN SHAT-2781. A read no longer moves the purchase:
           // the approve button drives it. Corrected rather than deleted, because it was the reason
           // this line existed and the next reader deserves to know the reason changed.
-          return markServedWithoutPerson(jsonResult(result), 'get_purchase_status', who.person)
+          return markServedWithoutPerson(jsonResult(result), 'get_purchase_status', who.person, hosted)
         } catch (err) {
           return errorResult(err, 'purchase_status_failed')
         }
@@ -361,7 +377,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       cancel_purchase: async (args) => {
         const id = requireId(args, 'purchase_id')
         if (!id.ok) return id.result
-        const who = readPerson(args, 'cancel_purchase', id.value)
+        const who = readPerson(args, 'cancel_purchase', id.value, hosted)
         if (!who.ok) return who.result
         try {
           const result = await client.cancelPurchase(
@@ -370,7 +386,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
             who.person,
           )
           // Belt-and-braces: cancel's response also carries the payment block.
-          return markServedWithoutPerson(jsonResult(result), 'cancel_purchase', who.person)
+          return markServedWithoutPerson(jsonResult(result), 'cancel_purchase', who.person, hosted)
         } catch (err) {
           return errorResult(err, 'purchase_cancel_failed')
         }

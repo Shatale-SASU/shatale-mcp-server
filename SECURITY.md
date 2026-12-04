@@ -86,6 +86,10 @@ This MCP server is designed with the following security principles:
   change to BOTH tools plus a flow that uses the password without revealing it — not a formatting
   one. What is NOT accessible is the card vault: see the PAN/CVV bullet above.
 - **Local transport:** Runs as a local stdio process, no network server exposed
+- **Hosted mode (`SHATALE_MCP_HOSTED=1`, Shatale's own deployment):** a network server, and it is
+  built for that. It serves TLS itself and refuses to start without a certificate. It holds no API
+  key, and refuses to start with one. Every request carries the person's own token, which the Shatale
+  API judges. It writes no value a caller sent to its output. See the README, "Hosted mode".
 - **Host allowlist:** Outbound calls are restricted to `*.shatale.com` and localhost, over
   `https://` (loopback excepted, for the test harness and local development). A lookalike domain
   such as `evilshatale.com` is refused — the suffix carries the leading dot.

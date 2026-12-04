@@ -6,8 +6,9 @@
  * integer `amount_cents`) at the HTTP boundary via `toPurchaseWireBody`.
  */
 export interface PurchaseInput {
-  publisher_user_id: string
-  agent_id: string
+  // Absent only in the hosted server, where the API takes both from the person's grant.
+  publisher_user_id?: string
+  agent_id?: string
   merchant: string
   amount: number
   currency: string
@@ -24,8 +25,9 @@ export interface PurchaseInput {
 
 /** Credential request input */
 export interface CredentialInput {
-  publisher_user_id: string
-  agent_id: string
+  // Absent only in the hosted server, where the API takes both from the person's grant.
+  publisher_user_id?: string
+  agent_id?: string
   merchant_domain: string
   purpose: string
   idempotency_key?: string

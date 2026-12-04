@@ -105,3 +105,4 @@ all. Unit tests under `tests/unit` are not listed here.
 | `the-checkout-identity-names-the-person.test.ts` | 5 | No (mock upstream) |
 | `request-purchase-drops-undeclared-fields.test.ts` | 1 | No (mock upstream) |
 | `shipping-address.test.ts` | 17 | No (scripted upstream) |
+| `hosted-mode.test.ts` | 27 | No (TLS test certificate, stand-in API) |

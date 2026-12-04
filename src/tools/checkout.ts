@@ -101,12 +101,19 @@ const SHIPPING_ADDRESS_FIELDS = [
   'delivery_notes',
 ] as const
 
-export function createCheckoutTools(client: ShataleClient): ToolModule {
+/**
+ * `hosted`: the person is the one the request's token was granted for, and the API takes them from
+ * the grant — not asked for, and no line naming the caller's ids is written.
+ */
+export function createCheckoutTools(client: ShataleClient, options: { hosted?: boolean } = {}): ToolModule {
+  const hosted = options.hosted === true
   const fetchIdentity = async (tool: string, args: Record<string, unknown>) => {
     const id = requireId(args, 'purchase_id')
     if (!id.ok) return { ok: false as const, result: id.result }
     let person: string | undefined
-    if (args.publisher_user_id !== undefined) {
+    if (hosted) {
+      // The person comes from the grant; nothing is read, nothing is written.
+    } else if (args.publisher_user_id !== undefined) {
       const p = requirePersonId(args)
       if (!p.ok) return { ok: false as const, result: p.result }
       person = p.value
@@ -189,9 +196,12 @@ export function createCheckoutTools(client: ShataleClient): ToolModule {
           if (!id.ok) return id.result
           // REQUIRED, unlike the other two reads: the API answers 400 invalid_request without the
           // person, so a missing or blank one is refused here, before anything is sent.
-          const p = requirePersonId(args)
-          if (!p.ok) return p.result
-          const person = p.value
+          let person: string | undefined
+          if (!hosted) {
+            const p = requirePersonId(args)
+            if (!p.ok) return p.result
+            person = p.value
+          }
           const data = (await client.getShippingAddress(id.value, person)) as {
             purchase_id?: unknown
             shipping_address?: unknown
