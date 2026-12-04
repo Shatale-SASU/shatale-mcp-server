@@ -74,8 +74,21 @@ const rememberedLengths = new Set<number>()
 // precision goes (see isRevealedNumber).
 const rememberedAsNumbers = new Set<number>()
 
+// In the HOSTED server this memory is OFF. It would hold, in one
+// process, the card numbers of every person served — and scrub one person's number out of another's answers.
+// What it protected there is covered by the rule that no caller value is written at all; the stdio package
+// keeps it. Switched off once, at the start of the hosted process, before any request.
+let memoryOn = true
+
+/** Turn the memory off for the rest of the process (hosted mode only), dropping anything already held. */
+export function turnOffRevealedPanMemory(): void {
+  memoryOn = false
+  forgetRevealedPans()
+}
+
 /** Record a number this server handed to the agent, so it can be removed from everything else. */
 export function rememberRevealedPan(value: unknown): void {
+  if (!memoryOn) return
   if (typeof value !== 'string') return
   const digits = digitsOf(value)
   // A short run is not a card and would turn into a pattern that eats ids: the shortest card number in

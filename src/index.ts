@@ -4,8 +4,6 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { resolveTransport } from './transport-choice.js'
 import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
   ListResourcesRequestSchema,
   ReadResourceRequestSchema,
   ListPromptsRequestSchema,
@@ -23,10 +21,21 @@ import { createRevealTools } from './tools/reveal.js'
 import { createSandboxTools } from './tools/sandbox.js'
 import { createCatalogTools } from './tools/catalog.js'
 import { createCommonTools, isSandboxKey } from './tools/common.js'
-import type { ToolContext, ToolDefinition, ToolHandler } from './types.js'
-import { textResult } from './types.js'
+import type { ToolDefinition, ToolHandler } from './types.js'
+import { registerToolHandlers } from './tool-server.js'
+import { readHostedSwitch } from './hosted/switch.js'
 
 const apiKey = process.env.SHATALE_API_KEY ?? ''
+
+// The HOSTED server — read first, because it changes what may be written on a
+// crash (below) and where main() goes. An unknown value is refused, not guessed (hosted/switch.ts).
+let hosted = false
+try {
+  hosted = readHostedSwitch(process.env.SHATALE_MCP_HOSTED)
+} catch (err) {
+  console.error(`ERROR: ${(err as Error).message}`)
+  process.exit(1)
+}
 
 // ── Honest two-mode model: demo (sandbox) and live (prod). ──────────────────
 // The backend issues LIVE keys as `sk_live_` (apps/api internal/identity/
@@ -508,39 +517,8 @@ export function createConfiguredServer(): Server {
     { name: 'shatale-mcp', version: VERSION },
     { capabilities: { tools: {}, resources: {}, prompts: {} } },
   )
-  // Register list_tools handler
-  server.setRequestHandler(ListToolsRequestSchema, async () => {
-    return { tools: allTools }
-  })
-
-  // Register call_tool handler
-  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
-    const { name, arguments: args } = request.params
-    const handler = allHandlers[name]
-
-    if (!handler) {
-      return textResult(`Unknown tool: ${name}`, true)
-    }
-
-    // ⚠️ THE PROGRESS TOKEN IS THE CLIENT'S, AND ITS ABSENCE IS INFORMATION (SHAT-2802). A progress
-    // notification resets the client's request timeout only if the client asked for progress and
-    // enabled `resetTimeoutOnProgress` — both are the host's choice. When no token arrives there is
-    // nobody to notify and the SDK's 60s default stands, so a waiting tool must finish inside it
-    // rather than assume time it was never granted.
-    const progressToken = request.params._meta?.progressToken
-    const ctx: ToolContext = {
-      hasProgressToken: progressToken !== undefined && progressToken !== null,
-      reportProgress: async (message: string) => {
-        if (progressToken === undefined || progressToken === null) return
-        await extra.sendNotification({
-          method: 'notifications/progress',
-          params: { progressToken, progress: 0, message },
-        })
-      },
-    }
-
-    return handler(args ?? {}, ctx)
-  })
+  // list_tools and call_tool — one dispatch for this server and the hosted one (tool-server.ts).
+  registerToolHandlers(server, allTools, allHandlers)
 
   // Register resources handlers (F-002)
   server.setRequestHandler(ListResourcesRequestSchema, async () => {
@@ -581,12 +559,31 @@ export function createConfiguredServer(): Server {
 // F-009: Process-level error handling for JSON-RPC edge cases
 process.on('uncaughtException', (err) => {
   // forLog: one line, escaped, and with a revealed number taken out (SHAT-8737).
-  console.error('MCP server error:', forLog(err.message))
+  // In the hosted server the message is not written at all — it may quote what a caller sent, and
+  // the number memory forLog relies on is off there. The class is enough to find the record.
+  if (hosted) {
+    const name = err?.constructor?.name ?? 'Error'
+    console.error(`MCP server error: class=${/^[A-Za-z0-9_]{1,64}$/.test(name) ? name : 'Error'}`)
+  } else {
+    console.error('MCP server error:', forLog(err.message))
+  }
   process.exit(1)
 })
 
 // Start server
 async function main() {
+  // The hosted server has its own entry, its own TLS listener and no key; imported dynamically so a
+  // stdio launch never loads it. Its refusals to start are in hosted/config.ts.
+  if (hosted) {
+    const { startHosted } = await import('./hosted/start.js')
+    await startHosted({
+      env: process.env,
+      apiBase,
+      apiWhere: apiUrlWasGiven ? apiBaseUrl.origin : `${apiBaseUrl.origin} (default)`,
+    })
+    return
+  }
+
   const transportChoice = resolveTransport(process.env.SHATALE_MCP_TRANSPORT)
 
   // ⚠️ THE HOST IS IN THE BANNER, AND THAT IS THE WHOLE POINT OF SHAT-2711. Two runs against

@@ -141,6 +141,42 @@ ever echoes key material.
 Both transports advertise the **same tools** — they are built from one roster rather than two lists
 that agree today, and a test asks both running transports and compares the sets.
 
+## Hosted mode (Shatale's own deployment)
+
+`SHATALE_MCP_HOSTED=1` starts a different server: the one Shatale runs for **people** whose own
+MCP client connects to Shatale. You do not need it to use this package with
+your publisher key. It is an **OAuth protected resource**: every request carries the person's own
+access token, issued by the Shatale authorization server, and the server holds **no key of its
+own**.
+
+- A request without a token is answered `401` with
+  `WWW-Authenticate: Bearer resource_metadata="<public URL>/.well-known/oauth-protected-resource"`,
+  and that document names the Shatale authorization server (RFC 9728). An MCP client that speaks
+  OAuth finds its way to sign-in from there.
+- The token is passed to the Shatale API, which decides what it may do. When the API refuses the
+  token, the client gets `401 invalid_token`. When the API asks for a further permission, the client
+  gets `403 insufficient_scope` naming it, and asks the person.
+- Each request gets its own API client and its own tools. Nothing of one person's request is kept
+  for another's.
+- The person and the agent are the ones the token was granted for, so the tools ask for neither.
+- Nothing a caller sends is written to the server's output. A failed request leaves one line: the
+  error's class and the request's id.
+
+It listens over **TLS only** and refuses to start without everything below. There is no plain-HTTP
+fallback.
+
+| Variable | Meaning |
+|---|---|
+| `SHATALE_MCP_HOSTED` | `1` to start the hosted server. Unset (or `0`) for the ordinary one. Any other value is refused. |
+| `SHATALE_MCP_PUBLIC_URL` | The server's public `https://` URL — the protected resource. |
+| `SHATALE_MCP_AUTHORIZATION_SERVER` | The authorization server's issuer, `https://`, exactly as its metadata names it. |
+| `SHATALE_MCP_SERVICE_IDENTITY` | The server's identity towards the Shatale API (at least 32 characters). |
+| `SHATALE_MCP_TLS_CERT`, `SHATALE_MCP_TLS_KEY` | PEM certificate and key the server serves TLS with. |
+| `SHATALE_MCP_HTTP_HOST`, `SHATALE_MCP_HTTP_PORT` | Where it listens (as above). |
+
+`SHATALE_API_KEY` must **not** be set: in hosted mode it would be a master key, so the server refuses
+to start with one. `GET /healthz` answers without a token, over the same TLS listener.
+
 
 ## Tools
 

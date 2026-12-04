@@ -46,8 +46,14 @@ export type PersonScope =
 /**
  * Read the person out of the tool arguments. Absent → `person: undefined` and ONE stderr line (this
  * call, not each poll of an await); present → validated by the same `requireId` as every id here.
+ *
+ * `hosted` — the person is the one the request's token was granted for, and the API takes
+ * them from the grant. Nothing is read from the arguments (the hosted
+ * roster refuses the field before this runs), nothing is deprecated, and NOTHING IS WRITTEN: in the hosted
+ * server no value a caller sent reaches stderr.
  */
-export function readPerson(args: Record<string, unknown>, tool: string, purchaseId: string): PersonScope {
+export function readPerson(args: Record<string, unknown>, tool: string, purchaseId: string, hosted = false): PersonScope {
+  if (hosted) return { ok: true, person: undefined }
   if (args.publisher_user_id === undefined) {
     // The purchase id is the CALLER'S and requireId only trims it: forLog quotes and escapes it
     // (SHAT-4307) so a newline inside cannot end this line and start one the server did not write.
@@ -67,9 +73,9 @@ export function readPerson(args: Record<string, unknown>, tool: string, purchase
   return { ok: true, person: args.publisher_user_id as string }
 }
 
-/** Put the deprecation on a result that was served without the person. */
-export function markServedWithoutPerson(result: ToolCallResult, tool: string, person: string | undefined): ToolCallResult {
-  if (person === undefined) {
+/** Put the deprecation on a result that was served without the person (never in the hosted server). */
+export function markServedWithoutPerson(result: ToolCallResult, tool: string, person: string | undefined, hosted = false): ToolCallResult {
+  if (person === undefined && !hosted) {
     result._meta = {
       deprecation: { code: ACCESS_WITHOUT_PERSON_DEPRECATION_CODE, message: accessWithoutPersonDeprecation(tool) },
     }
@@ -114,7 +120,9 @@ export const CREDENTIAL_PUBLISHER_USER_ID_PROPERTY = {
 }
 
 /** readPerson for a credential id: same rules, credential wording, credential deprecation code. */
-export function readCredentialPerson(args: Record<string, unknown>, tool: string, credentialId: string): PersonScope {
+export function readCredentialPerson(args: Record<string, unknown>, tool: string, credentialId: string, hosted = false): PersonScope {
+  // Hosted: as readPerson — the person comes from the grant, and nothing is written.
+  if (hosted) return { ok: true, person: undefined }
   if (args.publisher_user_id === undefined) {
     process.stderr.write(
       `shatale-mcp-server: DEPRECATED — ${tool} for credential ${forLog(credentialId)} without ` +
@@ -129,8 +137,8 @@ export function readCredentialPerson(args: Record<string, unknown>, tool: string
 }
 
 /** Put the credential deprecation on a result that was served without the person. */
-export function markCredentialServedWithoutPerson(result: ToolCallResult, tool: string, person: string | undefined): ToolCallResult {
-  if (person === undefined) {
+export function markCredentialServedWithoutPerson(result: ToolCallResult, tool: string, person: string | undefined, hosted = false): ToolCallResult {
+  if (person === undefined && !hosted) {
     result._meta = {
       deprecation: {
         code: CREDENTIAL_ACCESS_WITHOUT_PERSON_DEPRECATION_CODE,

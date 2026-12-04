@@ -57,7 +57,12 @@ const REVEALED_CARD_FIELDS = ['pan', 'cvv', 'exp_month', 'exp_year', 'last4'] as
 // that does not is refused HERE, before any request leaves, with an argument error that says what to
 // pass — not after a round trip that would end in the API's refusal anyway.
 
-export function createRevealTools(client: ShataleClient): ToolModule {
+/**
+ * `hosted`: the person is the one the request's token was granted for. The API takes them from the
+ * grant and journals the reveal to them, so the tool does not ask for them.
+ */
+export function createRevealTools(client: ShataleClient, options: { hosted?: boolean } = {}): ToolModule {
+  const hosted = options.hosted === true
   return {
     tools: [
       {
@@ -113,9 +118,12 @@ export function createRevealTools(client: ShataleClient): ToolModule {
         // could name another person's purchase id and receive that card — and the reveal journal could
         // not say who received it. ABSENT, empty, whitespace or not a string: all refused, one rule
         // (requirePersonId), and nothing is sent.
-        const person = requirePersonId(args)
-        if (!person.ok) return person.result
-        const personValue = person.value
+        let personValue: string | undefined
+        if (!hosted) {
+          const person = requirePersonId(args)
+          if (!person.ok) return person.result
+          personValue = person.value
+        }
         // WHICH currencies a purchase may be charged in is shatale-api's to decide (one reader,
         // SHAT-8511), and a second opinion here would be a second door onto the same money. So the
         // VALUE is passed through unjudged — but its SHAPE is not.

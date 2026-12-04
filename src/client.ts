@@ -5,6 +5,18 @@ import { mapHttpError, extractRequestId, extractForwardedCode, extractPersonMess
 import { redactPurchaseCard } from './redact.js'
 import { forLog } from './log-value.js'
 import { personQuery } from './person-scope.js'
+import { challengeFromApi, type AuthChallenge } from './hosted/challenge.js'
+
+/**
+ * What the HOSTED server adds to a client it builds for one request. Absent on stdio and on the
+ * single-key HTTP transport, where the client behaves exactly as before.
+ */
+export interface ClientOptions {
+  /** The service identity and correlation headers (hosted/service-identity.ts). Never logged. */
+  extraHeaders?: Readonly<Record<string, string>>
+  /** Told what the API said about the person's token, for the hosted transport to relay (hosted/challenge.ts). */
+  onAuthChallenge?: (challenge: AuthChallenge) => void
+}
 
 /**
  * Flattens an error's `cause` chain into one operator-readable line.
@@ -127,6 +139,7 @@ export class ShataleClient {
     private readonly baseURL: string,
     private readonly apiKey: string,
     private readonly timeoutMs: number = 30_000,
+    private readonly options: ClientOptions = {},
   ) {}
 
   /**
@@ -206,6 +219,9 @@ export class ShataleClient {
       headers['X-Shatale-Client'] = 'shatale-mcp-server'
       headers['X-Shatale-Client-Version'] = CLIENT_VERSION
     }
+    // The hosted server's service identity and correlation, added AFTER the attribution so no
+    // header above can be overridden by them, and never by a tool.
+    if (this.options.extraHeaders) Object.assign(headers, this.options.extraHeaders)
 
     // /!\ THE TIMEOUT USED TO COVER ONLY THE HEADERS, AND THE MISSING `await` IS THE WHOLE BUG.
     //
@@ -237,6 +253,13 @@ export class ShataleClient {
       })
 
       if (!res.ok) {
+        // What the API said about the person's TOKEN is the hosted server's to relay as the HTTP
+        // status of the MCP request (hosted/challenge.ts). Reported before the error below is built; the tool
+        // still gets its ordinary refusal, which the hosted transport then replaces.
+        if (this.options.onAuthChallenge) {
+          const challenge = challengeFromApi(res.status, res.headers.get('www-authenticate'))
+          if (challenge) this.options.onAuthChallenge(challenge)
+        }
         // F-006 / SHAT-1463: never leak raw backend bodies — map the status to a
         // structured {code, message, suggested_fix} error instead.
         //

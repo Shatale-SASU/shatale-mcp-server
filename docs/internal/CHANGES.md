@@ -11,6 +11,24 @@ History before 2.1.2 is in git history (the former CHANGELOG.md).
   its own. The agent now gets its own message and advice: do not retry, and tell the person that the agent's
   publisher needs to give it a new policy or remove the agent. The shared list of forwarded codes gains this
   one entry.
+- **Hosted mode (`SHATALE_MCP_HOSTED=1`), the server Shatale runs for people's own agents.** It is a new
+  entry point and changes nothing for stdio or for the single-key HTTP transport. It is an OAuth protected
+  resource:
+  - it answers a request without a token with `401` and the address of its protected-resource metadata;
+  - it serves that metadata (RFC 9728);
+  - it passes the person's token to the API together with its own service identity, and relays the API's
+    verdict as `401 invalid_token` or `403 insufficient_scope`. It never puts a scope in a `401`.
+
+  It holds no key: it refuses to start with `SHATALE_API_KEY` set. It serves TLS itself: it refuses to
+  start without a certificate, and has no plain-HTTP listener. Each request gets its own API client and
+  tools; nothing from one person's request is kept for another's, including the memory of revealed card
+  numbers, which is off in this mode. The person and the agent are the ones the token was granted for, so
+  the tools neither offer nor accept `publisher_user_id` and `agent_id`. Nothing a caller sends is written
+  to the output: a failed request leaves one line with the error's class and the request id.
+- **Internal: the list-tools and call-tool handlers live in one module (`src/tool-server.ts`)**, shared by
+  the existing server and the hosted one, so they cannot dispatch differently. One behaviour change: a
+  tool name that is a property of a plain object (`constructor`, `toString`) is now "Unknown tool" instead
+  of reaching that property.
 
 ## [2.1.6] — 2026-12-01
 - **A card number this server revealed to you is now removed from every other answer it gives.**
