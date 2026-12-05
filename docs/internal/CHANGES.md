@@ -5,6 +5,14 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **The sandbox can create its own test agent: `sandbox_create_agent`.** With a sandbox key the assistant
+  can now create the agent that `sandbox_create_user` needs, instead of stopping or inventing an id. The
+  tool is not available with a live key. A repeat of the same call returns the same agent.
+- **An agent that does not exist is named as such.** The API answers an unknown agent id with the code
+  `agent_not_found`. It used to reach the assistant as "nothing in your request is wrong" from
+  `sandbox_create_user` and as a bare "HTTP 400" from `request_purchase`. Now both say "agent does not
+  exist", with advice that depends on the key: create the agent in the sandbox, ask for it otherwise. The
+  shared list of forwarded codes gains this one entry.
 - **A purchase refused because the agent's spending policy is archived now says so.** The API answers such
   a purchase with the code `policy_archived`. It used to reach the agent as the generic refusal, whose advice
   ends in "then retry" — and a retry never succeeds here, because an archived policy does not come back on
