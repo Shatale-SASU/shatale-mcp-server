@@ -18,6 +18,7 @@ mcp_servers:
 ```
 
 Then run `/reload-mcp` in a Hermes chat. The `command`, `args` and `env` fields follow the Hermes MCP guide: https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp
+
 Note: the guide documents `${VAR}` placeholders in `command`, `args`, `url` and `headers`, not in `env`; we have not confirmed that `env` resolves them, so this example writes the key in place. Keep this file private.
 
 ## 2. Ask Hermes to make a purchase
