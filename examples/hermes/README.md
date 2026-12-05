@@ -1,0 +1,35 @@
+# Shatale in Hermes Agent — a buying agent in the sandbox
+
+This example connects Hermes Agent to Shatale's MCP server and walks one purchase from start to finish in the sandbox. No real money moves, and no real person is involved: the buyer is a test user that Hermes creates for you.
+
+It works only with a sandbox key (`sk_sandbox_…`). The server refuses to start with a live key unless the environment explicitly declares live operation, and this example never does — so it cannot reach live payments.
+
+## 1. Add the server to Hermes
+
+In `~/.hermes/config.yaml`:
+
+```yaml
+mcp_servers:
+  shatale:
+    command: "npx"
+    args: ["-y", "shatale-mcp-server"]
+    env:
+      SHATALE_API_KEY: "sk_sandbox_your_key_here"
+```
+
+Then run `/reload-mcp` in a Hermes chat. The `command`, `args` and `env` fields follow the Hermes MCP guide: https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp
+Note: the guide documents `${VAR}` placeholders in `command`, `args`, `url` and `headers`, not in `env`; we have not confirmed that `env` resolves them, so this example writes the key in place. Keep this file private.
+
+## 2. Ask Hermes to make a purchase
+
+Ask, for example: "Create a test agent and a test buyer in the Shatale sandbox, then buy a 20 EUR item at example.com and show me the result."
+
+Hermes will:
+1. create a test agent with `sandbox_create_agent`;
+2. create a test buyer with `sandbox_create_user` — use test data only, such as `buyer@example.com`;
+3. start the purchase with `request_purchase`;
+4. approve it with `sandbox_approve_purchase`.
+
+## About step 4
+
+`sandbox_approve_purchase` simulates the person's approval so the sandbox can finish the flow. In production, only the person can approve a purchase, on a Shatale page — no agent and no tool can do it for them.
