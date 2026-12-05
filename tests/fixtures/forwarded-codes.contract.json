@@ -10,6 +10,7 @@
     "captcha_missing",
     "captcha_unavailable",
     "card_step_not_completed",
+    "card_unfreeze_unavailable",
     "conflict",
     "consent_required",
     "consents_required",
