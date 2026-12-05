@@ -38,9 +38,9 @@ describe('Mock Contract: sandbox mode (no live key)', () => {
     await mock.close()
   })
 
-  test('sandbox key unlocks the 22 tools; the removed onboarding pair is not among them', async () => {
+  test('sandbox key unlocks the 23 tools; the removed onboarding pair is not among them', async () => {
     const res = await client.send('tools/list')
-    // 22, and every one missing is missing on purpose — a tool we advertise is a
+    // 23, and every one missing is missing on purpose — a tool we advertise is a
     // tool an agent will try, and it cannot ask a follow-up question when the answer
     // is a 404.
     //
@@ -70,12 +70,16 @@ describe('Mock Contract: sandbox mode (no live key)', () => {
     // endpoint, GET /v1/purchases/{id}/await-approval, shipped in the API PR that precedes this one.
     // The two withheld tools above are unchanged.
     //
+    // 22 → 23 is `sandbox_create_agent`, the `sandbox_create_user` kind of move: a tool ADDED against
+    // a route the backend already serves, POST /v1/sandbox/agents. Before it, a sandbox key had no
+    // tool that creates the agent sandbox_create_user requires.
+    //
     // ⚠️ AND THIS COMMENT SAID "16" FOR A RELEASE WHILE THE ASSERTION THREE LINES DOWN SAID 17.
     // Whoever bumped the number bumped the title and the expectation and not the prose between
     // them, which is the same shape as every defect this file's neighbours were written for: the
     // count is measured, the explanation of the count is not, and a reader checking WHY the number
     // is what it is gets last release's answer. Bump all three or none.
-    expect(res.result?.tools ?? []).toHaveLength(22)
+    expect(res.result?.tools ?? []).toHaveLength(23)
     const names = (res.result?.tools ?? []).map((t: { name: string }) => t.name)
     expect(names).toContain('get_credential_emails')
     expect(names).not.toContain('register_user_profile')
@@ -259,7 +263,7 @@ describe('Mock Contract: sandbox mode (no live key)', () => {
     try {
       await flagged.initialize()
       const names = ((await flagged.send('tools/list')).result?.tools ?? []).map((t: { name: string }) => t.name)
-      expect(names).toHaveLength(22)
+      expect(names).toHaveLength(23)
       for (const name of ['register_user_profile', 'get_onboarding_status']) {
         expect(names).not.toContain(name)
         expect(ToolResultText(await client.callTool(name, args))).toContain(`Unknown tool: ${name}`)

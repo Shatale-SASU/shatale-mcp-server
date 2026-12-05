@@ -194,16 +194,41 @@ export function createSandboxTools(client: ShataleClient): ToolModule {
       annotations: { readOnlyHint: true },
     },
     {
+      name: 'sandbox_create_agent',
+      title: 'Creates a sandbox test agent.',
+      description:
+        'Creates a test agent in the sandbox, so you can try purchases end to end without a real one. ' +
+        'Sandbox keys only: with a live key this tool is not available, and agents are created by a ' +
+        'person in the publisher console.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: {
+            type: 'string',
+            description:
+              'A name for the test agent, up to 64 characters. Shown in the sandbox publisher console. ' +
+              'If the name is refused, the error says which rule it broke: choose a different name.',
+          },
+          description: {
+            type: 'string',
+            description: 'Optional. A short note about what this test agent is for.',
+          },
+        },
+        required: ['name'],
+      },
+      // It creates an agent, so it is not read-only. Stated rather than left out, so that a client
+      // which defaults a missing hint the other way still asks before calling it.
+      annotations: { readOnlyHint: false },
+    },
+    {
       name: 'sandbox_create_user',
       title: 'Creates a sandbox test user that is allowed to buy.',
       description:
         "Create one of YOUR OWN sandbox users and give it the delegation that lets it buy. This is " +
         "the first step: request_purchase needs a publisher_user_id that has an active delegation, " +
         "and nothing else here creates one. Idempotent — calling it again with the same ids changes " +
-        "nothing. agent_id must be an agent that EXISTS on this account. NO TOOL HERE creates one: a " +
-        "live key creates agents at POST /v1/agents (scope agents:write) and a sandbox key at POST " +
-        "/v1/sandbox/agents, both outside this contract — so if you do not have an agent id, ask the " +
-        "person for it rather than inventing one. user_id is yours to choose: it is how you will " +
+        "nothing. agent_id must be an agent that EXISTS on this account. Create the agent first with " +
+        "sandbox_create_agent, then pass its id here. user_id is yours to choose: it is how you will " +
         "refer to this person afterwards.",
       inputSchema: {
         type: 'object',
@@ -214,7 +239,9 @@ export function createSandboxTools(client: ShataleClient): ToolModule {
           },
           agent_id: {
             type: 'string',
-            description: 'An agent created by a person in the publisher console. Ask for it; do not invent one.',
+            description:
+              'The id of an agent: in the sandbox, one you created with sandbox_create_agent or in the ' +
+              'publisher console. Ask for it or create it; do not invent one.',
           },
           onboarded: {
             type: 'boolean',
@@ -328,6 +355,24 @@ export function createSandboxTools(client: ShataleClient): ToolModule {
 
   const handlers: Record<string, ToolHandler> = {
     sandbox_simulate_authorization: simulateAuthorization,
+
+    sandbox_create_agent: async (args) => {
+      const name = requireId(args, 'name')
+      if (!name.ok) return name.result
+      // description is optional, but when given it must be a string. A non-string is refused with
+      // the same words requireId uses for any field of the wrong type, before anything is sent.
+      if (args.description !== undefined && typeof args.description !== 'string') {
+        const typed = requireId(args, 'description')
+        if (!typed.ok) return typed.result
+      }
+      const description = typeof args.description === 'string' ? args.description : ''
+      try {
+        const result = await client.createSandboxAgent(name.value, description)
+        return jsonResult(result)
+      } catch (err) {
+        return errorResult(err, 'sandbox_create_agent_failed')
+      }
+    },
 
     sandbox_create_user: async (args) => {
       // Both ids are required HERE, before the network. agent_id optional would be an invitation to

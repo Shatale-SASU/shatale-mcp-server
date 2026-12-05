@@ -353,10 +353,10 @@ npx shatale-mcp-server
 \`\`\`
 
 ### 4. Who does what
-Creating the agent is YOUR step, not the assistant's: no tool in this contract issues one. The API
-does — \`POST /v1/agents\` with a live key (scope \`agents:write\`), \`POST /v1/sandbox/agents\` with a
-sandbox key — and the publisher console is the same call behind a screen. What an AI assistant
-connected here cannot do is create the agent for you.
+With a live key, creating the agent is YOUR step, not the assistant's: no tool in this contract
+creates a live agent. The API does — \`POST /v1/agents\` with a live key (scope \`agents:write\`) — and
+the publisher console is the same call behind a screen. In the sandbox, your AI assistant can create
+a test agent for you with \`sandbox_create_agent\` (the same as \`POST /v1/sandbox/agents\`).
 
 Once you have an agent id, ask your AI assistant:
 - "Draft a spending policy with a 1000 EUR monthly budget and gambling blocked"
@@ -484,7 +484,7 @@ function getPromptMessages(name: string, args: Record<string, string | undefined
         // and read the rule explanation...". The fact was right and the sentence was rubble, and
         // this is a PROMPT — the model reads it verbatim as an instruction, so a garbled clause is
         // not a cosmetic defect. The clause now sits at the end, where it qualifies the whole thing.
-        content: { type: 'text' as const, text: `Use sandbox_simulate_authorization for agent ${args.agent_id} to run these through the real policy engine, one call each, and read the rule explanation the server returns: 1) 100 EUR retail 2) 2000 EUR electronics 3) 50 EUR at a gambling merchant 4) 30 EUR at a restaurant 5) 500 EUR airline. Each call needs an amount, a currency, a merchant and a test card — 4242… forces approve, 4000…0002 forces decline, a neutral card lets the policy decide. These are side-effect-free: no purchase, no ledger, no money. If you do not have an agent id, ask the person for one — they create agents by hand in the publisher console, and nothing here can create one for them.` },
+        content: { type: 'text' as const, text: `Use sandbox_simulate_authorization for agent ${args.agent_id} to run these through the real policy engine, one call each, and read the rule explanation the server returns: 1) 100 EUR retail 2) 2000 EUR electronics 3) 50 EUR at a gambling merchant 4) 30 EUR at a restaurant 5) 500 EUR airline. Each call needs an amount, a currency, a merchant and a test card — 4242… forces approve, 4000…0002 forces decline, a neutral card lets the policy decide. These are side-effect-free: no purchase, no ledger, no money. If you do not have an agent id, ask the person for one — with a live key they create agents by hand in the publisher console; in the sandbox, sandbox_create_agent can create a test one.` },
       }]
     default:
       return []

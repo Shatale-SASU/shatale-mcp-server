@@ -185,6 +185,13 @@ describe('Wire fixtures: the exact bodies the built server sends', () => {
       ...describeLast(mock, 'GET', '/v1/credentials/cred_fixture_1'),
     })
 
+    await sandbox.callTool('sandbox_create_agent', { name: 'Fixture agent', description: 'for the wire fixture' })
+    captured.push({
+      label: 'sandbox_create_agent (a sandbox test agent; the idempotency key is in the body)',
+      struct_hint: 'apps/api/api/v1/agents.go sandboxCreateAgentRequest',
+      ...describeLast(mock, 'POST', '/v1/sandbox/agents'),
+    })
+
     await sandbox.callTool('sandbox_create_user', { user_id: 'usr_fixture_new', agent_id: 'agt_fixture_1' })
     captured.push({
       label: 'sandbox_create_user (the publisher\'s own user, with the delegation that lets it buy)',

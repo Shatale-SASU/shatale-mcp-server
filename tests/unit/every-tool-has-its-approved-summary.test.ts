@@ -34,6 +34,7 @@ const APPROVED: Record<string, string> = {
   sandbox_create_user: 'Creates a sandbox test user that is allowed to buy.',
   sandbox_complete_onboarding: 'Marks a sandbox test user as ready.',
   sandbox_approve_purchase: "Approves a purchase on the person's behalf in the sandbox.",
+  sandbox_create_agent: 'Creates a sandbox test agent.',
   get_checkout_cardholder: 'Provides the cardholder fields needed to complete checkout.',
   get_checkout_customer: 'Provides the customer details needed for a checkout form.',
   get_shipping_address: 'Provides the shipping address for an order.',

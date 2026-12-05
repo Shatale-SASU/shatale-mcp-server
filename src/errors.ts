@@ -128,6 +128,16 @@ export class ShataleApiError extends Error {
  * уничтожал это предупреждение и отправлял читателя ровно туда, где всё было верно.
  */
 const FORWARDED_CODES: Record<string, { message: string; suggested_fix: string }> = {
+  // An agent_id that names no agent of this publisher in this environment: POST /v1/sandbox/users
+  // (404) and POST /v1/purchases (400). Without this entry the first reached the agent as the route
+  // 404 of a constant path — «nothing in your request is wrong», which is false: the agent_id is
+  // wrong — and the second as «API request failed (HTTP 400)», with nothing to act on. This
+  // suggested_fix is the SANDBOX one; a key that is not a sandbox key gets KEY_DEPENDENT_FIX below,
+  // because sandbox_create_agent does not exist for it.
+  agent_not_found: {
+    message: 'agent does not exist',
+    suggested_fix: 'Create the agent first with sandbox_create_agent, then pass its id here.',
+  },
   sandbox_no_pan: {
     message: 'A sandbox purchase does not reveal a PAN.',
     suggested_fix:
@@ -270,10 +280,27 @@ export function extractPersonMessage(body: unknown, code: string): string | unde
   return v
 }
 
-export function forwardedRefusal(code: string, requestId?: string, personMessage?: string): ShataleApiError | undefined {
+/**
+ * The advice of a forwarded code where it depends on the key the process holds. The entry in
+ * FORWARDED_CODES is the sandbox advice; a key of any other kind gets the one here. A table, not a
+ * branch inside forwardedRefusal, so that a second code with key-dependent advice is one more row.
+ */
+const KEY_DEPENDENT_FIX: Record<string, { other_than_sandbox: string }> = {
+  // With a live key there is no tool that creates an agent: a person creates it in the console.
+  agent_not_found: { other_than_sandbox: 'Ask for it; do not invent one.' },
+}
+
+export function forwardedRefusal(
+  code: string,
+  requestId?: string,
+  personMessage?: string,
+  keyKind: KeyKind = 'none',
+): ShataleApiError | undefined {
   const known = FORWARDED_CODES[code]
   if (!known) return undefined
-  const e: StructuredError = { code, message: known.message, suggested_fix: known.suggested_fix }
+  const byKey = KEY_DEPENDENT_FIX[code]
+  const fix = byKey && keyKind !== 'sandbox' ? byKey.other_than_sandbox : known.suggested_fix
+  const e: StructuredError = { code, message: known.message, suggested_fix: fix }
   if (requestId) e.request_id = requestId
   // Only for a code that declares it: a sentence arriving under a code that has none is upstream
   // prose nobody agreed to carry, and it is dropped unread rather than passed on.
