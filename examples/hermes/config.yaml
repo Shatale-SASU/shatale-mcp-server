@@ -1,0 +1,6 @@
+mcp_servers:
+  shatale:
+    command: "npx"
+    args: ["-y", "shatale-mcp-server"]
+    env:
+      SHATALE_API_KEY: "sk_sandbox_your_key_here"
