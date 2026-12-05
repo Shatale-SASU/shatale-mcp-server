@@ -62,13 +62,15 @@
     "shipping_address_not_ready",
     "shipping_address_required",
     "shipping_not_required",
+    "spend_clearance_required",
     "terms_version_stale",
     "unresolved_payment_on_a_failed_purchase",
     "user_exists",
     "validation_failed",
     "webhook_endpoint_disabled",
     "webhook_not_configured",
-    "webhook_test_url_not_saved"
+    "webhook_test_url_not_saved",
+    "weekly_ceiling_reached"
   ],
   "status_derived": [
     "api_error",
