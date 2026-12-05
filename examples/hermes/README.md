@@ -21,6 +21,32 @@ Then run `/reload-mcp` in a Hermes chat. The `command`, `args` and `env` fields 
 
 Note: the guide documents `${VAR}` placeholders in `command`, `args`, `url` and `headers`, not in `env`; we have not confirmed that `env` resolves them, so this example writes the key in place. Keep this file private.
 
+## Pin the version
+
+Use a fixed version instead of the latest, so an update never changes your agent's tools without you knowing:
+
+```yaml
+    args: ["-y", "shatale-mcp-server@<version>"]
+```
+
+## Trust
+
+Shatale's tools can start purchases and reveal a payment card, so give the server the lowest trust:
+
+```yaml
+    trust: untrusted
+```
+
+Hermes documents two trust levels, `untrusted` and `full`: https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp. Use `untrusted` for Shatale.
+
+## The shatale-payments skill
+
+`skills/shatale-payments/SKILL.md` teaches Hermes the order of a purchase. Install it with:
+
+```bash
+hermes skills install Shatale-SASU/shatale-mcp-server/examples/hermes/skills/shatale-payments
+```
+
 ## 2. Ask Hermes to make a purchase
 
 Ask, for example: "Create a test agent and a test buyer in the Shatale sandbox, then buy a 20 EUR item at example.com and show me the result."
