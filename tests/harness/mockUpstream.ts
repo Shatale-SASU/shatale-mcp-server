@@ -160,6 +160,23 @@ export class MockUpstream {
         },
       }
     }
+    // An agent as the API returns it from POST /v1/sandbox/agents (201), environment always sandbox.
+    if (method === 'POST' && path === '/v1/sandbox/agents') {
+      return {
+        status: 201,
+        payload: {
+          id: 'agt_fixture_new',
+          publisher_id: 'pub_fixture_1',
+          name: 'Fixture agent',
+          description: '',
+          status: 'active',
+          environment: 'sandbox',
+          metadata: {},
+          created_at: '2026-12-05T00:00:00Z',
+          updated_at: '2026-12-05T00:00:00Z',
+        },
+      }
+    }
     if (method === 'POST' && path === '/v1/sandbox/authorizations') {
       return ok({ decision: 'approved', explanation: 'all_rules_passed', sandbox: true })
     }

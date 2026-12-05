@@ -1,6 +1,6 @@
 # MCP Tool Test Coverage Matrix
 
-Last updated: 2026-10-17 (SHAT-5075 — rows 13, 14 register_user_profile and get_onboarding_status removed with the tools; rows renumbered 1–22). Before that 2026-10-15 (SHAT-6291 — row 24 get_shipping_address; request_purchase gains requires_shipping). Before that 2026-10-14 (SHAT-6105 — rows 19, 20 add the-checkout-identity-names-the-person: the person on the checkout-identity route)
+Last updated: 2026-12-05 (row 23 sandbox_create_agent). Before that 2026-10-17 (SHAT-5075 — rows 13, 14 register_user_profile and get_onboarding_status removed with the tools; rows renumbered 1–22). Before that 2026-10-15 (SHAT-6291 — row 24 get_shipping_address; request_purchase gains requires_shipping). Before that 2026-10-14 (SHAT-6105 — rows 19, 20 add the-checkout-identity-names-the-person: the person on the checkout-identity route)
 
 > ⚠️ **THIS IS A HAND-MAINTAINED SNAPSHOT, AND IT HAD DRIFTED BY THREE TOOLS.** The matrix listed
 > 17 rows and reported "Happy path 17/17 (100%)" while the code defined **20** tools. The three it
@@ -56,21 +56,22 @@ Last updated: 2026-10-17 (SHAT-5075 — rows 13, 14 register_user_profile and ge
 | 20 | `await_purchase_approval` | ✅ | ✅ | - | - | mock-contract, wire-fixtures, ids-never-reach-the-api-unvalidated |
 | 21 | `reveal_card` | ✅ | ✅ | ✅ | ✅ | the-reveal-tool-asks-the-allowlisted-path, wire-fixtures, our-card-is-the-tool-we-issued, ids-never-reach-the-api-unvalidated, no-tool-result-carries-a-card, the-end-of-a-purchase-reads-the-apis-own-names, one-purchase-walked-through-the-contract |
 | 22 | `get_shipping_address` | ✅ | ✅ | ✅ | ✅ | shipping-address |
+| 23 | `sandbox_create_agent` | ✅ | ✅ | ✅ | - | sandbox-create-agent, wire-fixtures |
 
 > **Note (v0.4.0, SHAT-1488):** sandbox surface realigned to deployed backend routes. Removed `sandbox_create_test_user`, `sandbox_decline_request`, `sandbox_reset` (non-deployed routes); renamed `sandbox_approve_request` → `sandbox_approve_purchase`. `request_purchase` was **blocked when a sandbox key is set** — no longer true since SHAT-2373 made `/v1/purchases` serve sandbox keys deliberately (environment stamped from the key). The client-side refusal was removed in SHAT-2611; `sandbox_simulate_authorization` remains the narrower tool for a policy decision without a purchase.
 
 ## Coverage Summary
 
-- **Tools defined in code**: 22
-- **Happy path**: 22/22
-- **Input validation**: 9/22 as recorded here. Since SHAT-2526 every id-taking tool also refuses a
+- **Tools defined in code**: 23
+- **Happy path**: 23/23
+- **Input validation**: 10/23 as recorded here. Since SHAT-2526 every id-taking tool also refuses a
   missing, empty or whitespace id before any request leaves the process
   (`tests/unit/ids-never-reach-the-api-unvalidated.test.ts`, 33 "sends nothing and says why" cases
   — 11 tools × 3, counted with `--reporter=verbose` on 2026-09-28 (12 × 3 = 36 until SHAT-5075 removed get_onboarding_status; recounted 2026-10-17: 33) — plus its positive controls),
   which this table predates. The two checkout identity tools joined that list with SHAT-3023; the
   sentence said 28 before, against 30 cases at the time.
-- **Contract (Zod)**: 13/22
-- **Security edge cases**: 6/22 + global injection/leak tests + `request_purchase` sandbox-guard
+- **Contract (Zod)**: 14/23
+- **Security edge cases**: 6/23 + global injection/leak tests + `request_purchase` sandbox-guard
 
 > These four fractions are no longer hand-maintained claims: `tool-coverage-matches-the-roster.test.ts`
 > counts the ✅ in each column and the live roster, and fails if either half of a fraction drifts.
@@ -106,3 +107,4 @@ all. Unit tests under `tests/unit` are not listed here.
 | `request-purchase-drops-undeclared-fields.test.ts` | 1 | No (mock upstream) |
 | `shipping-address.test.ts` | 17 | No (scripted upstream) |
 | `hosted-mode.test.ts` | 27 | No (TLS test certificate, stand-in API) |
+| `sandbox-create-agent.test.ts` | 9 | No (scripted upstream) |

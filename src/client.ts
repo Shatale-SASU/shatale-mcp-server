@@ -327,7 +327,7 @@ export class ShataleClient {
         // предупреждение «не повторяй на живом ключе» становится «проверь id в пути» — то есть
         // указанием смотреть ровно не туда.
         if (forwarded) {
-          const named = forwardedRefusal(forwarded, requestId, personMessage)
+          const named = forwardedRefusal(forwarded, requestId, personMessage, this.keyKind())
           if (named) throw named
         }
         throw mapHttpError(res.status, method, path, requestId, { addressing, keyKind: this.keyKind() })
@@ -765,6 +765,33 @@ export class ShataleClient {
   }
 
   /**
+   * Create a sandbox test agent (POST /v1/sandbox/agents). The route takes sandbox keys only and
+   * always makes a sandbox agent; it reads its idempotency key from the BODY field idempotency_key,
+   * like POST /v1/sandbox/users.
+   *
+   * The key covers name AND description, not the name alone. A retry of the same call is the same
+   * intent and replays the agent already created. The same name with another description is another
+   * request: keyed on the name alone it would be refused as a reused key, and the agent would be left
+   * with a conflict it cannot resolve through this tool. Agent names are not unique, so it creates a
+   * second agent instead.
+   *
+   * addressing is 'fixed': the path is a constant collection address and the body names no
+   * existing record.
+   */
+  async createSandboxAgent(name: string, description: string): Promise<unknown> {
+    return this.request(
+      'POST',
+      '/v1/sandbox/agents',
+      {
+        name,
+        ...(description ? { description } : {}),
+        idempotency_key: deriveOperationKey('sandbox_create_agent', name, description),
+      },
+      'fixed',
+    )
+  }
+
+  /**
    * ⚠️ THESE TWO ARE POSTs THAT DO NOT CREATE, AND THAT IS THE WHOLE OF SHAT-2678.
    *
    * A caller-supplied id sits in the middle of each path and the last segment is a verb, so both
@@ -786,11 +813,12 @@ export class ShataleClient {
    *
    * `agentId` is REQUIRED by the backend, and its error text explains why that is not a formality:
    * a sandbox user linked WITHOUT a delegation is found by the purchase and blocked with
-   * delegation_unavailable. The agent itself is created by a PERSON in the publisher console — no
-   * key issues one, deliberately — so the caller has to be given it, never invent it.
+   * delegation_unavailable. The agent is created first — with sandbox_create_agent, or by a person
+   * in the publisher console — and its id passed here, never invented.
    *
-   * addressing is 'fixed': the path carries no caller id, so a 404 here is about the route, not
-   * about anything in the request.
+   * addressing is 'fixed': the path carries no caller id. An agent_id that names no agent of this
+   * publisher is NOT a route 404: the API answers it with the domain code agent_not_found, which
+   * request() forwards before this addressing is consulted (FORWARDED_CODES in errors.ts).
    */
   async createSandboxUser(
     userId: string,

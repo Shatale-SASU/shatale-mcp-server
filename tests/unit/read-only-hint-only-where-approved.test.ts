@@ -47,6 +47,7 @@ const NEVER = [
   'reveal_card',
   'sandbox_approve_purchase',
   'sandbox_complete_onboarding',
+  'sandbox_create_agent',
   'sandbox_create_user',
 ]
 
