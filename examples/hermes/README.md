@@ -37,7 +37,7 @@ Shatale's tools can start purchases and reveal a payment card, so give the serve
     trust: untrusted
 ```
 
-Hermes documents two trust levels, `untrusted` and `full`: https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp. Use `untrusted` for Shatale.
+Hermes documents two trust levels, `untrusted` and `full`: https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp#tool-costs-and-spend-limits. Use `untrusted` for Shatale.
 
 ## The shatale-payments skill
 
@@ -46,6 +46,8 @@ Hermes documents two trust levels, `untrusted` and `full`: https://hermes-agent.
 ```bash
 hermes skills install Shatale-SASU/shatale-mcp-server/examples/hermes/skills/shatale-payments
 ```
+
+Hermes skills guide: https://hermes-agent.nousresearch.com/docs/user-guide/features/skills#4-direct-github-skills-github
 
 ## 2. Ask Hermes to make a purchase
 
