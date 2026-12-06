@@ -138,6 +138,24 @@ const FORWARDED_CODES: Record<string, { message: string; suggested_fix: string }
     message: 'agent does not exist',
     suggested_fix: 'Create the agent first with sandbox_create_agent, then pass its id here.',
   },
+  // 403 from the publisher account gate: the account of the publisher this key belongs to is stopped.
+  // Without these entries both reached the agent as the generic 403 envelope («check the ids and the
+  // key's scope»), which sends it after a key that is fine and lets it tell the person their own
+  // account is at fault. Two codes, because the next step differs: a suspension is lifted by support
+  // and the same key works again; a closure is final.
+  publisher_suspended: {
+    message: "This service's Shatale account is suspended, so it can't make purchases right now.",
+    suggested_fix:
+      "The key and ids are correct: don't change the key and don't retry. Tell the person this service " +
+      "can't buy through Shatale right now, and that nothing is wrong with their own account or card.",
+  },
+  publisher_closed: {
+    message: "This service's Shatale account is closed, so it can no longer make purchases.",
+    suggested_fix:
+      "The key and ids are correct, but this won't change: don't change the key and don't retry. Tell the " +
+      "person this service can no longer buy through Shatale, and that nothing is wrong with their own " +
+      'account or card.',
+  },
   sandbox_no_pan: {
     message: 'A sandbox purchase does not reveal a PAN.',
     suggested_fix:

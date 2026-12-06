@@ -5,6 +5,12 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A purchase refused because the publisher's account is suspended or closed now says so.** The API
+  answers with the codes `publisher_suspended` and `publisher_closed`. Both used to reach the agent as the
+  generic refusal, whose advice is to check the ids and the key's scope — for a key that is fine. The agent
+  now gets its own message and advice for each: do not retry and do not replace the key, and tell the person
+  that nothing is wrong with their own account or card. The shared list of forwarded codes gains these two
+  entries.
 - **The sandbox can create its own test agent: `sandbox_create_agent`.** With a sandbox key the assistant
   can now create the agent that `sandbox_create_user` needs, instead of stopping or inventing an id. The
   tool is not available with a live key. A repeat of the same call returns the same agent.
