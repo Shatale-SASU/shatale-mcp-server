@@ -5,6 +5,8 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+
+## [2.2.0] — 2026-12-06
 - **A purchase refused because the publisher's account is suspended or closed now says so.** The API
   answers with the codes `publisher_suspended` and `publisher_closed`. Both used to reach the agent as the
   generic refusal, whose advice is to check the ids and the key's scope — for a key that is fine. The agent
