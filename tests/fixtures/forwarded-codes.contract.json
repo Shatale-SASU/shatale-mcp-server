@@ -52,6 +52,8 @@
     "plan_terms_changed",
     "policy_archived",
     "profile_field_required",
+    "publisher_closed",
+    "publisher_suspended",
     "purchase_terminal",
     "rate_limited",
     "refund_exceeds_charge",
