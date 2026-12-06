@@ -144,16 +144,17 @@ const FORWARDED_CODES: Record<string, { message: string; suggested_fix: string }
   // account is at fault. Two codes, because the next step differs: a suspension is lifted by support
   // and the same key works again; a closure is final.
   publisher_suspended: {
-    message: "This service's Shatale account is suspended, so nothing can be bought through it right now.",
+    message: "This service's Shatale account is suspended, so it can't make purchases right now.",
     suggested_fix:
-      'Do not retry and do not replace the key — the key and the ids are correct. Tell the person this ' +
-      'cannot be bought here right now, and that nothing is wrong with their account or their card.',
+      "The key and ids are correct: don't change the key and don't retry. Tell the person this service " +
+      "can't buy through Shatale right now, and that nothing is wrong with their own account or card.",
   },
   publisher_closed: {
-    message: "This service's Shatale account is closed, so nothing can be bought through it.",
+    message: "This service's Shatale account is closed, so it can no longer make purchases.",
     suggested_fix:
-      'Do not retry and do not replace the key — the key and the ids are correct. Tell the person this ' +
-      'cannot be bought here, and that nothing is wrong with their account or their card.',
+      "The key and ids are correct, but this won't change: don't change the key and don't retry. Tell the " +
+      "person this service can no longer buy through Shatale, and that nothing is wrong with their own " +
+      'account or card.',
   },
   sandbox_no_pan: {
     message: 'A sandbox purchase does not reveal a PAN.',

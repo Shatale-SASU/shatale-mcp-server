@@ -55,6 +55,19 @@ const purchase = {
 
 const GENERIC_403_ADVICE = /scope/i
 
+const WORDS = {
+  publisher_suspended: {
+    message: "This service's Shatale account is suspended, so it can't make purchases right now.",
+    suggested_fix:
+      "The key and ids are correct: don't change the key and don't retry. Tell the person this service can't buy through Shatale right now, and that nothing is wrong with their own account or card.",
+  },
+  publisher_closed: {
+    message: "This service's Shatale account is closed, so it can no longer make purchases.",
+    suggested_fix:
+      "The key and ids are correct, but this won't change: don't change the key and don't retry. Tell the person this service can no longer buy through Shatale, and that nothing is wrong with their own account or card.",
+  },
+} as const
+
 describe('a stopped publisher account reaches the agent by its own code', () => {
   for (const [code, state] of [
     ['publisher_suspended', 'suspended'],
@@ -67,10 +80,9 @@ describe('a stopped publisher account reaches the agent by its own code', () => 
       }
       const e = await refusal(() => new ShataleClient(url, 'sk_live_x').requestPurchase(purchase))
       expect(e.code).toBe(code)
-      expect(e.message).toContain(`account is ${state}`)
+      expect(e.message).toBe(WORDS[code].message)
+      expect(e.suggested_fix).toBe(WORDS[code].suggested_fix)
       expect(e.message).not.toContain('Contact support')
-      expect(e.suggested_fix).toContain('do not replace the key')
-      expect(e.suggested_fix).toContain('nothing is wrong with their account or their card')
       expect(e.suggested_fix).not.toMatch(GENERIC_403_ADVICE)
     })
   }
