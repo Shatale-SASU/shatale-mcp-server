@@ -47,6 +47,7 @@
     "page_currency_not_convertible",
     "payment_method_expired",
     "person_frozen",
+    "personal_spending_unavailable",
     "plan_agent_in_testing",
     "plan_not_for_sale",
     "plan_terms_changed",
