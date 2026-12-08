@@ -1,0 +1,7 @@
+{
+  "about": "Where tests/fixtures/api/mcp_wire_responses.json was copied from, byte for byte. The copy is not edited here: it is replaced by a new copy of the API's file, and this record moves with it.",
+  "repository": "Shatale-SASU/shatale-api",
+  "path": "apps/api/api/v1/testdata/mcp_wire_responses.json",
+  "commit": "2942242ab76410dda76cbf461f9d880609adc45a",
+  "sha256": "f00a93a7129c23e780dca690dce657f58cf40ae437ef3a124b279d007df88fa1"
+}
