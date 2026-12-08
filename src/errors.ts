@@ -232,6 +232,14 @@ const FORWARDED_CODES: Record<string, { message: string; suggested_fix: string }
     suggested_fix:
       "Don't retry. Tell the person you act for that this agent's publisher needs to give it a new policy or remove the agent.",
   },
+  // 422 from POST /v1/purchases while spending for personal accounts is switched off. Without this entry it
+  // reached the agent as the generic envelope — «API request failed (HTTP 422)… check your API key and request
+  // parameters, then retry» — so the agent neither learned that nothing was charged nor that a retry cannot
+  // succeed. Words: the API's own `error` and `suggested_fix` for this code, byte for byte.
+  personal_spending_unavailable: {
+    message: "Spending for personal accounts isn't switched on yet, so this purchase wasn't made. Nothing was charged.",
+    suggested_fix: "Don't retry: this account can't spend yet. Tell the person their purchase wasn't made and nothing was charged.",
+  },
 }
 
 /**
