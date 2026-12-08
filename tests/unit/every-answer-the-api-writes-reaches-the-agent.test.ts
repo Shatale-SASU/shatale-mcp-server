@@ -7,21 +7,22 @@ import { ShataleClient } from '../../src/client.js'
 import { createPurchaseTools } from '../../src/tools/purchase.js'
 
 /**
- * EVERY ANSWER THE API WRITES ON A PURCHASE ROUTE REACHES THE AGENT, KEY FOR KEY AND TYPE FOR TYPE.
+ * EVERY ANSWER THE API WRITES ON A PURCHASE ROUTE REACHES THE AGENT, KEY FOR KEY, TYPE FOR TYPE, VALUE FOR VALUE.
  *
  * shatale-api generates tests/fixtures/api/mcp_wire_responses.json from its real handlers: for each route this
  * server calls, the SHAPES of the bodies it answers (key names and JSON types, no values), one variant per
- * kind of answer. Its header says this server "copies this file byte for byte and checks the keys and types
- * its decoders read against it". Until this file, neither half of that sentence was true here: there was no
- * copy, and nothing read one. A key the API started to write — or one this server stopped passing on — was
- * seen by nobody.
+ * kind of answer. Its header says this server copies it byte for byte and checks that every key of every
+ * purchase-route variant reaches the agent through its tools with the same JSON type and value — the tools pass
+ * these bodies through, they do not decode them. This file is that check. The API side compares the sha256
+ * recorded in tests/fixtures/api/mcp_wire_responses.source.json with its own file, so a copy left behind is seen
+ * there.
  *
  * WHAT IS CHECKED. For every variant of the four purchase routes the tools call (POST /v1/purchases,
  * GET /v1/purchases/{id}, DELETE /v1/purchases/{id}, GET /v1/purchases/{id}/await-approval), a body of that
  * shape is answered by a stubbed upstream to the REAL tool — ShataleClient.request, the PCI scrub, the tool's
  * own handling — and the tool's result, as the agent receives it, must carry every key of the body, at every
- * depth, with the same JSON type. A key the path drops, renames or re-types is red, by route, variant and
- * key path. None of these bodies carries a card-shaped node, so the scrub has nothing to cut here; a scrub
+ * depth, with the same JSON type and the same value. A key the path drops, renames, re-types or rewrites is red,
+ * by route, variant and key path. None of these bodies carries a card-shaped node, so the scrub has nothing to cut here; a scrub
  * that starts cutting one of them is a loss like any other.
  *
  * THE COPY IS NOT EDITED HERE. tests/fixtures/api/mcp_wire_responses.source.json records the commit and the
@@ -86,7 +87,7 @@ function kind(v: unknown): string {
   return typeof v
 }
 
-/** Every key path of `sent` that `received` does not carry with the same JSON type. */
+/** Every key path of `sent` that `received` does not carry with the same JSON type and value. */
 function lost(sent: unknown, received: unknown, path = ''): string[] {
   const out: string[] = []
   if (kind(sent) !== kind(received)) {
@@ -97,13 +98,16 @@ function lost(sent: unknown, received: unknown, path = ''): string[] {
     sent.forEach((v, i) => out.push(...lost(v, (received as unknown[])[i], `${path}[${i}]`)))
     return out
   }
-  if (sent !== null && typeof sent === 'object') {
-    const r = received as Record<string, unknown>
-    for (const [k, v] of Object.entries(sent as Record<string, unknown>)) {
-      const p = path === '' ? k : `${path}.${k}`
-      if (!(k in r)) out.push(`${p}: dropped`)
-      else out.push(...lost(v, r[k], p))
-    }
+  if (sent === null || typeof sent !== 'object') {
+    // A leaf: the same value, not only the same type — a value the path rewrites or moves is a loss too.
+    if (sent !== received) out.push(`${path || '(body)'}: sent ${JSON.stringify(sent)}, the agent got ${JSON.stringify(received)}`)
+    return out
+  }
+  const r = received as Record<string, unknown>
+  for (const [k, v] of Object.entries(sent as Record<string, unknown>)) {
+    const p = path === '' ? k : `${path}.${k}`
+    if (!(k in r)) out.push(`${p}: dropped`)
+    else out.push(...lost(v, r[k], p))
   }
   return out
 }
