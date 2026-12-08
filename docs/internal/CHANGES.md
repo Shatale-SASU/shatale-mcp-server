@@ -6,6 +6,21 @@ History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
 
+## [2.2.1] — 2026-12-08
+- **A purchase refused because spending for personal accounts is switched off now says so.** The API
+  answers such a purchase with the code `personal_spending_unavailable`. It used to reach the agent as the
+  generic refusal — "API request failed (HTTP 422)… check your API key and request parameters, then retry" —
+  so the agent learned neither that the purchase was not made and nothing was charged, nor that a retry
+  cannot succeed. The agent now gets the API's own message and advice for it: do not retry, and tell the
+  person their purchase was not made and nothing was charged. The shared list of forwarded codes gains this
+  one entry.
+- **The list of refusal codes the API sends gains `personal_spending_unavailable`** in the contract file both
+  repositories keep. No behaviour changed by that line alone.
+- **The answers the API writes on the purchase routes are checked against what the agent receives.** A copy
+  of the API's response fixture is kept in the tests, byte for byte, with the commit and checksum it came
+  from; every key of every answer of the purchase routes must reach the agent through the tools unchanged.
+  Tests only: no behaviour changed.
+
 ## [2.2.0] — 2026-12-06
 - **A purchase refused because the publisher's account is suspended or closed now says so.** The API
   answers with the codes `publisher_suspended` and `publisher_closed`. Both used to reach the agent as the
