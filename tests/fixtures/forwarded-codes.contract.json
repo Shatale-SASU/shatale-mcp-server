@@ -96,6 +96,7 @@
     "currency_mismatch_hold_stands",
     "currency_mismatch_purchase_canceled",
     "page_currency_not_convertible",
+    "personal_spending_unavailable",
     "policy_archived",
     "publisher_closed",
     "publisher_suspended",
