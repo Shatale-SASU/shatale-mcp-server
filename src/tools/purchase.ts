@@ -89,6 +89,15 @@ export interface PurchaseToolOptions {
   hosted?: boolean
 }
 
+// A purchase whose card is still being issued while the hold on the person's card stands: the API answers it with
+// deferred_reason card_pending (retry_advice retry_soon) and issues the card again on its own. An agent that took that
+// for a failure would request the purchase again and place a second hold. Said on every tool that can read it.
+export const CARD_PENDING_NOTE =
+  'If an answer carries deferred_reason card_pending: ' +
+  "Don't request this purchase again: it is still in progress. Check its status again in 2 minutes. If it is still " +
+  "not ready after 15 minutes, the hold is released: tell the person the purchase wasn't made and nothing was " +
+  'charged, and offer to try again.'
+
 // The same purchase without the two fields the grant decides. Derived from the one schema, so a
 // rule added to an amount or a currency cannot hold on one server and not on the other.
 const hostedRequestPurchaseSchema = requestPurchaseSchema.omit({ publisher_user_id: true, agent_id: true })
@@ -117,7 +126,8 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
           'requirements [{type: shipping_address, status: missing}] and a next_action of type ' +
           'open_url: send the person to that URL to add their address, and tell them why. No money ' +
           'moves until an address exists. Never put an address in this request — it is refused; ' +
-          'once the purchase is payment_ready, read it with get_shipping_address.',
+          'once the purchase is payment_ready, read it with get_shipping_address. ' +
+          CARD_PENDING_NOTE,
         inputSchema: {
           type: 'object',
           properties: {
@@ -178,7 +188,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       {
         name: 'get_purchase_status',
         title: 'Returns the status of a purchase.',
-        description: 'Get the current status of a purchase request by its ID.',
+        description: 'Get the current status of a purchase request by its ID. ' + CARD_PENDING_NOTE,
         inputSchema: {
           type: 'object',
           properties: {
