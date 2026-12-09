@@ -24,7 +24,7 @@ export function registerToolHandlers(
       return textResult(`Unknown tool: ${name}`, true)
     }
 
-    // ⚠️ THE PROGRESS TOKEN IS THE CLIENT'S, AND ITS ABSENCE IS INFORMATION (SHAT-2802). A progress
+    // ⚠️ THE PROGRESS TOKEN IS THE CLIENT'S, AND ITS ABSENCE IS INFORMATION. A progress
     // notification resets the client's request timeout only if the client asked for progress and
     // enabled `resetTimeoutOnProgress` — both are the host's choice. When no token arrives there is
     // nobody to notify and the SDK's 60s default stands, so a waiting tool must finish inside it

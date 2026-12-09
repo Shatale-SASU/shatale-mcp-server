@@ -99,7 +99,7 @@ export interface ToolContext {
 
 /**
  * A tool handler. The second parameter is OPTIONAL so that the eight existing modules, none of which
- * needs it, are untouched (SHAT-2802).
+ * needs it, are untouched.
  */
 export type ToolHandler = (args: Record<string, unknown>, ctx?: ToolContext) => Promise<ToolCallResult>
 
