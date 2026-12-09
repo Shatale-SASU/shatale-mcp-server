@@ -5,6 +5,16 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A tool marked read-only is checked to send no write.** A client such as Hermes with `trust: untrusted`
+  runs a tool marked `readOnlyHint: true` without asking the person, so a new test calls every tool the
+  server advertises with that hint against a stand-in API and fails on any POST, PUT, PATCH or DELETE it
+  sends — save the sandbox authorization simulation, whose POST records nothing. Which tools carry the hint
+  is unchanged. Tests only: no behaviour changed.
+- **The Hermes example says which tools Hermes asks about, and gives the wait for approval room.** With
+  `trust: untrusted` Hermes runs the read-only reference tools without asking and asks before the others,
+  including some that only read, on purpose. `await_purchase_approval` can wait five minutes, which is
+  Hermes's default MCP call timeout; the example now sets `timeout: 360` so the call returns `still_waiting`
+  instead of failing. Documentation only.
 - **The Hermes example names the command Hermes Agent v1.0.0 uses: `/reload mcp`.** The earlier name,
   `/reload-mcp`, now only answers that it has been renamed and reloads nothing. Documentation only.
 - **Two source comments no longer carry an internal tracking number.** Comments only: no behaviour changed.
