@@ -5,6 +5,16 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **Hosted mode presents a client certificate to the Shatale API.** The hosted server reaches the API
+  through a load balancer that verifies a client certificate (mutual TLS). Every request it relays now goes
+  over TLS 1.2 or newer with the pair from `SHATALE_MCP_CLIENT_CERT` and `SHATALE_MCP_CLIENT_KEY` (PEM);
+  the service identity header is sent as before. Without a usable pair the hosted server refuses to start
+  and names the two variables. Nothing changes for stdio or for the single-key HTTP transport, which do not
+  load any of this.
+- **Hosted mode listens on 9443 by default** (`SHATALE_MCP_HTTP_PORT` still sets it), the port its load
+  balancer forwards to and checks `/healthz` on. The single-key HTTP transport keeps `3000`.
+- **A `Dockerfile` for the hosted server.** Production dependencies only, an unprivileged user, a health
+  check on `/healthz` over the server's own TLS. No secret is in the image. The npm package is unchanged.
 - **A tool marked read-only is checked to send no write.** A client such as Hermes with `trust: untrusted`
   runs a tool marked `readOnlyHint: true` without asking the person, so a new test calls every tool the
   server advertises with that hint against a stand-in API and fails on any POST, PUT, PATCH or DELETE it

@@ -172,10 +172,15 @@ fallback.
 | `SHATALE_MCP_AUTHORIZATION_SERVER` | The authorization server's issuer, `https://`, exactly as its metadata names it. |
 | `SHATALE_MCP_SERVICE_IDENTITY` | The server's identity towards the Shatale API (at least 32 characters). |
 | `SHATALE_MCP_TLS_CERT`, `SHATALE_MCP_TLS_KEY` | PEM certificate and key the server serves TLS with. |
-| `SHATALE_MCP_HTTP_HOST`, `SHATALE_MCP_HTTP_PORT` | Where it listens (as above). |
+| `SHATALE_MCP_CLIENT_CERT`, `SHATALE_MCP_CLIENT_KEY` | PEM certificate and key the server presents to the Shatale API on every request (mutual TLS), in addition to its service identity. |
+| `SHATALE_MCP_HTTP_HOST`, `SHATALE_MCP_HTTP_PORT` | Where it listens. The port defaults to `9443` in hosted mode. |
 
 `SHATALE_API_KEY` must **not** be set: in hosted mode it would be a master key, so the server refuses
 to start with one. `GET /healthz` answers without a token, over the same TLS listener.
+
+The `Dockerfile` at the root of this repository builds the hosted server: production dependencies only,
+run as an unprivileged user, listening on `9443`. Every variable above is given to the container at run
+time; the image holds no certificate, key or identity.
 
 
 ## Tools

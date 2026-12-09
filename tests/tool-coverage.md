@@ -107,6 +107,7 @@ all. Unit tests under `tests/unit` are not listed here.
 | `request-purchase-drops-undeclared-fields.test.ts` | 1 | No (mock upstream) |
 | `shipping-address.test.ts` | 17 | No (scripted upstream) |
 | `hosted-mode.test.ts` | 27 | No (TLS test certificate, stand-in API) |
+| `the-hosted-server-presents-a-client-certificate.test.ts` | 11 | No (test CA, mutual-TLS stand-in API) |
 | `sandbox-create-agent.test.ts` | 9 | No (scripted upstream) |
 | `the-hermes-profile-cannot-reach-live.test.ts` | 5 | No (no upstream call) |
 | `a-read-only-tool-writes-nothing.test.ts` | 4 | No (mock upstream) |
