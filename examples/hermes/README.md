@@ -39,7 +39,7 @@ Shatale's tools can start purchases and reveal a payment card, so give the serve
 
 Hermes documents two trust levels, `untrusted` and `full`: https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp#tool-costs-and-spend-limits. Use `untrusted` for Shatale.
 
-With `untrusted`, Hermes runs the tools marked read-only without asking — the reference tools such as `explain_shatale`, `list_capabilities` and `search_merchants` — and asks you before every other Shatale tool. Hermes asks before most Shatale tools, including some that only read: their answers can carry links or card details, so we leave that check to you.
+With `untrusted`, Hermes runs the tools marked read-only without asking — reference tools such as `explain_shatale`, `list_capabilities` and `search_merchants` — and asks you before every other Shatale tool. Some of those only read, but their answers can carry links or card details, so we leave that check to you.
 
 ## Give the wait for approval room
 
