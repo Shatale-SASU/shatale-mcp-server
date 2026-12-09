@@ -109,3 +109,4 @@ all. Unit tests under `tests/unit` are not listed here.
 | `hosted-mode.test.ts` | 27 | No (TLS test certificate, stand-in API) |
 | `sandbox-create-agent.test.ts` | 9 | No (scripted upstream) |
 | `the-hermes-profile-cannot-reach-live.test.ts` | 5 | No (no upstream call) |
+| `a-read-only-tool-writes-nothing.test.ts` | 4 | No (mock upstream) |
