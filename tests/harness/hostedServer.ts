@@ -56,6 +56,8 @@ export interface TestPki {
   client: TestCert
   /** A client certificate signed by ANOTHER CA, which a server trusting `ca` must refuse. */
   stranger: TestCert
+  /** An EC private key that is the half of no certificate here: an RSA certificate with it is not a pair. */
+  ecKey: string
 }
 
 /**
@@ -88,6 +90,8 @@ export function makeTestPki(): TestPki {
       server: leaf('server', 'test-ca', 'localhost', 'subjectAltName=IP:127.0.0.1,DNS:localhost\nextendedKeyUsage=serverAuth\n'),
       client: leaf('client', 'test-ca', 'mcp-test-client', 'extendedKeyUsage=clientAuth\n'),
       stranger: leaf('stranger', 'other-ca', 'mcp-test-stranger', 'extendedKeyUsage=clientAuth\n'),
+      ecKey: (run(['ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', join(dir, 'ec.key')]),
+        readFileSync(join(dir, 'ec.key'), 'utf8')),
     }
   } finally {
     rmSync(dir, { recursive: true, force: true })

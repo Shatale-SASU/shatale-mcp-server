@@ -216,4 +216,7 @@ describe('the hosted server refuses to start without a usable client pair', () =
   test('a certificate and a key that are not a pair', () => {
     refuses({ SHATALE_MCP_CLIENT_CERT: pki.client.cert, SHATALE_MCP_CLIENT_KEY: pki.stranger.key }, /SHATALE_MCP_CLIENT_CERT and SHATALE_MCP_CLIENT_KEY do not form a usable/)
   })
+  test('an RSA certificate with an EC key — a pair TLS would accept and then present nothing', () => {
+    refuses({ SHATALE_MCP_CLIENT_CERT: pki.client.cert, SHATALE_MCP_CLIENT_KEY: pki.ecKey }, /SHATALE_MCP_CLIENT_CERT and SHATALE_MCP_CLIENT_KEY do not form a usable/)
+  })
 })

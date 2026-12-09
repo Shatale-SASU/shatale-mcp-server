@@ -1,3 +1,4 @@
+import { createPrivateKey, X509Certificate } from 'node:crypto'
 import { createSecureContext } from 'node:tls'
 
 /**
@@ -124,6 +125,7 @@ export function readHostedConfig(env: NodeJS.ProcessEnv): HostedConfigResult {
   }
   try {
     createSecureContext({ cert, key, minVersion: 'TLSv1.2' })
+    if (!isAPair(cert, key)) throw new Error('not a pair')
   } catch {
     // The library's message can quote the material it failed to parse; it is not repeated.
     return { ok: false, error: 'SHATALE_MCP_TLS_CERT and SHATALE_MCP_TLS_KEY do not form a usable certificate and key.' }
@@ -144,6 +146,7 @@ export function readHostedConfig(env: NodeJS.ProcessEnv): HostedConfigResult {
   }
   try {
     createSecureContext({ cert: clientCert, key: clientKey, minVersion: 'TLSv1.2' })
+    if (!isAPair(clientCert, clientKey)) throw new Error('not a pair')
   } catch {
     return {
       ok: false,
@@ -171,5 +174,18 @@ export function readHostedConfig(env: NodeJS.ProcessEnv): HostedConfigResult {
       host: env.SHATALE_MCP_HTTP_HOST?.trim() || '127.0.0.1',
       port,
     },
+  }
+}
+
+/**
+ * Whether the key is the private half of the certificate. createSecureContext alone does not tell: given an RSA
+ * certificate and an EC key (or the reverse) it puts the key in another slot and does not throw, and the process
+ * would then present no certificate at all.
+ */
+function isAPair(certPem: string, keyPem: string): boolean {
+  try {
+    return new X509Certificate(certPem).checkPrivateKey(createPrivateKey(keyPem))
+  } catch {
+    return false
   }
 }
