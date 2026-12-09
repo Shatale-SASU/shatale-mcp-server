@@ -5,6 +5,9 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **The Hermes example names the command Hermes Agent v1.0.0 uses: `/reload mcp`.** The earlier name,
+  `/reload-mcp`, now only answers that it has been renamed and reloads nothing. Documentation only.
+- **Two source comments no longer carry an internal tracking number.** Comments only: no behaviour changed.
 
 ## [2.2.1] — 2026-12-08
 - **A purchase refused because spending for personal accounts is switched off now says so.** The API
