@@ -43,6 +43,7 @@ describe('a failed request does not end the hosted server', () => {
       authorizationServer: 'https://api.example.test',
       apiBase: 'http://127.0.0.1:9',
       identity: headerSecretIdentity('svc_unit_identity_0123456789abcdefghijkl'),
+      apiFetch: fetch,
       log: (l) => lines.push(l),
       buildRoster: (client) => {
         calls += 1

@@ -48,6 +48,11 @@ export interface HostedDeps {
   /** The Shatale API this server relays to. */
   apiBase: string
   identity: ServiceIdentity
+  /**
+   * The fetch every request to the API goes through: it presents this server's client certificate
+   * (client-certificate.ts). Required, so no caller can build a handler that relays without it.
+   */
+  apiFetch: typeof fetch
   /** The roster for one request's client. Replaceable only so a test can make one request fail. */
   buildRoster?: (client: ShataleClient) => HostedRoster
   /** Where the one line of a failed request goes. */
@@ -201,6 +206,7 @@ export function createHostedHandler(deps: HostedDeps): (req: IncomingMessage, re
     let challenge: AuthChallenge | undefined
     const client = new ShataleClient(deps.apiBase, token, undefined, {
       extraHeaders: { ...deps.identity.headers(), 'X-Shatale-Via': 'mcp', 'X-Request-Id': requestId },
+      fetch: deps.apiFetch,
       onAuthChallenge: (c) => {
         challenge ??= c
       },

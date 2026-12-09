@@ -8,7 +8,7 @@ import { createSecureContext } from 'node:tls'
  * passes it to the Shatale API together with its own service identity. It holds no key of its own.
  *
  * ⚠️ EVERY REFUSAL NAMES THE VARIABLE AND NEVER THE VALUE. A URL can carry credentials in its userinfo, and
- * three of these variables ARE credentials (the service identity, the TLS key) — a start message that quotes
+ * three of these variables ARE credentials (the service identity, the TLS key, the client key) — a start message that quotes
  * them would copy a secret into whatever collects this process's stderr.
  */
 
@@ -24,6 +24,9 @@ export interface HostedConfig {
   /** PEM certificate and key this process serves TLS with. Secrets. */
   tlsCert: string
   tlsKey: string
+  /** PEM certificate and key this process presents to the API (mutual TLS at the API's load balancer). Secrets. */
+  clientCert: string
+  clientKey: string
   host: string
   port: number
 }
@@ -63,8 +66,14 @@ function httpsUrl(name: string, raw: string | undefined): { ok: true; url: URL }
   return { ok: true, url }
 }
 
+/**
+ * Where the hosted server listens when nobody says: the container port its load balancer's target group sends to
+ * and health-checks (`GET /healthz` over HTTPS). Not the single-key HTTP transport's 3000 — a different server.
+ */
+export const HOSTED_DEFAULT_PORT = 9443
+
 function parsePort(raw: string | undefined): number | undefined {
-  if (raw === undefined || raw.trim() === '') return 3000
+  if (raw === undefined || raw.trim() === '') return HOSTED_DEFAULT_PORT
   const n = Number(raw.trim())
   return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : undefined
 }
@@ -120,6 +129,28 @@ export function readHostedConfig(env: NodeJS.ProcessEnv): HostedConfigResult {
     return { ok: false, error: 'SHATALE_MCP_TLS_CERT and SHATALE_MCP_TLS_KEY do not form a usable certificate and key.' }
   }
 
+  // 🔴 ITS CLIENT CERTIFICATE, ALWAYS. The API is reached through a load balancer that verifies a client
+  // certificate before any request gets through: without the pair this process would start, answer /healthz and
+  // fail every tool call with `fetch failed`. A server that cannot do its one job refuses to start instead.
+  const clientCert = env.SHATALE_MCP_CLIENT_CERT ?? ''
+  const clientKey = env.SHATALE_MCP_CLIENT_KEY ?? ''
+  if (!clientCert.includes('-----BEGIN') || !clientKey.includes('-----BEGIN')) {
+    return {
+      ok: false,
+      error:
+        'hosted mode refuses to start without its client certificate: set SHATALE_MCP_CLIENT_CERT and ' +
+        'SHATALE_MCP_CLIENT_KEY to the PEM certificate and key it presents to the Shatale API (mutual TLS).',
+    }
+  }
+  try {
+    createSecureContext({ cert: clientCert, key: clientKey, minVersion: 'TLSv1.2' })
+  } catch {
+    return {
+      ok: false,
+      error: 'SHATALE_MCP_CLIENT_CERT and SHATALE_MCP_CLIENT_KEY do not form a usable certificate and key.',
+    }
+  }
+
   const port = parsePort(env.SHATALE_MCP_HTTP_PORT)
   if (port === undefined) {
     return { ok: false, error: 'SHATALE_MCP_HTTP_PORT is not a port number (1-65535).' }
@@ -135,6 +166,8 @@ export function readHostedConfig(env: NodeJS.ProcessEnv): HostedConfigResult {
       serviceIdentity: secret,
       tlsCert: cert,
       tlsKey: key,
+      clientCert,
+      clientKey,
       host: env.SHATALE_MCP_HTTP_HOST?.trim() || '127.0.0.1',
       port,
     },

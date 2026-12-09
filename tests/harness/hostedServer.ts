@@ -1,5 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer as createNetServer } from 'node:net'
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse, type Server } from 'node:http'
 import { request as httpsRequest } from 'node:https'
@@ -47,6 +47,53 @@ export function makeTestCert(): TestCert {
   }
 }
 
+export interface TestPki {
+  /** The CA both certificates below chain to: what a verifying server trusts. */
+  ca: string
+  /** A server certificate for 127.0.0.1 / localhost, signed by the CA. */
+  server: TestCert
+  /** A client certificate (extendedKeyUsage clientAuth), signed by the CA. */
+  client: TestCert
+  /** A client certificate signed by ANOTHER CA, which a server trusting `ca` must refuse. */
+  stranger: TestCert
+}
+
+/**
+ * A throwaway CA with a server and a client certificate, for the mutual-TLS tests. Made with `openssl` at test time,
+ * like makeTestCert, and for the same reason: no private key is committed.
+ */
+export function makeTestPki(): TestPki {
+  const dir = mkdtempSync(join(tmpdir(), 'shatale-mcp-pki-'))
+  const run = (args: string[]) => {
+    const r = spawnSync('openssl', args, { encoding: 'utf8' })
+    if (r.status !== 0) throw new Error(`openssl could not make the test PKI (status ${r.status}): ${args[0]}`)
+  }
+  const ca = (name: string) => {
+    run(['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-keyout', join(dir, `${name}.key`),
+      '-out', join(dir, `${name}.pem`), '-subj', `/CN=${name}`])
+  }
+  const leaf = (name: string, by: string, cn: string, ext: string): TestCert => {
+    writeFileSync(join(dir, `${name}.ext`), ext)
+    run(['req', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, `${name}.key`), '-out', join(dir, `${name}.csr`),
+      '-subj', `/CN=${cn}`])
+    run(['x509', '-req', '-in', join(dir, `${name}.csr`), '-CA', join(dir, `${by}.pem`), '-CAkey', join(dir, `${by}.key`),
+      '-CAcreateserial', '-days', '1', '-out', join(dir, `${name}.pem`), '-extfile', join(dir, `${name}.ext`)])
+    return { cert: readFileSync(join(dir, `${name}.pem`), 'utf8'), key: readFileSync(join(dir, `${name}.key`), 'utf8') }
+  }
+  try {
+    ca('test-ca')
+    ca('other-ca')
+    return {
+      ca: readFileSync(join(dir, 'test-ca.pem'), 'utf8'),
+      server: leaf('server', 'test-ca', 'localhost', 'subjectAltName=IP:127.0.0.1,DNS:localhost\nextendedKeyUsage=serverAuth\n'),
+      client: leaf('client', 'test-ca', 'mcp-test-client', 'extendedKeyUsage=clientAuth\n'),
+      stranger: leaf('stranger', 'other-ca', 'mcp-test-stranger', 'extendedKeyUsage=clientAuth\n'),
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 export async function freePort(): Promise<number> {
   return new Promise((res, rej) => {
     const s = createNetServer()
@@ -69,6 +116,10 @@ export function hostedEnv(cert: TestCert, apiUrl: string, port: number, extra: R
     SHATALE_MCP_SERVICE_IDENTITY: SERVICE_IDENTITY,
     SHATALE_MCP_TLS_CERT: cert.cert,
     SHATALE_MCP_TLS_KEY: cert.key,
+    // The client pair it presents to the API. The stand-in API here is plain HTTP and asks for none; the pair only
+    // has to be one, so the server's own does. The mutual-TLS half is tests/e2e/the-hosted-server-presents-a-client-certificate.test.ts.
+    SHATALE_MCP_CLIENT_CERT: cert.cert,
+    SHATALE_MCP_CLIENT_KEY: cert.key,
     SHATALE_MCP_HTTP_PORT: String(port),
     ...extra,
   }

@@ -2,6 +2,7 @@ import { ShataleClient } from '../client.js'
 import { turnOffRevealedPanMemory } from '../revealed-pans.js'
 import { readHostedConfig } from './config.js'
 import { buildHostedRoster } from './roster.js'
+import { fetchWithClientCertificate } from './client-certificate.js'
 import { headerSecretIdentity } from './service-identity.js'
 import { startHostedTransport } from './transport.js'
 
@@ -38,6 +39,7 @@ export async function startHosted(options: HostedStartOptions): Promise<void> {
     authorizationServer: config.authorizationServer,
     apiBase: options.apiBase,
     identity: headerSecretIdentity(config.serviceIdentity),
+    apiFetch: fetchWithClientCertificate({ cert: config.clientCert, key: config.clientKey }),
     tlsCert: config.tlsCert,
     tlsKey: config.tlsKey,
     host: config.host,

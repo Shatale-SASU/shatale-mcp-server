@@ -1,0 +1,17 @@
+# Only package.json, package-lock.json, tsconfig.json and src/ are needed to build the image.
+.git
+.github
+node_modules
+dist
+tests
+docs
+demo
+examples
+scripts
+.well-known
+*.md
+!README.md
+.env
+.env.*
+*.pem
+*.key

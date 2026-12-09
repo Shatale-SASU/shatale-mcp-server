@@ -16,6 +16,11 @@ export interface ClientOptions {
   extraHeaders?: Readonly<Record<string, string>>
   /** Told what the API said about the person's token, for the hosted transport to relay (hosted/challenge.ts). */
   onAuthChallenge?: (challenge: AuthChallenge) => void
+  /**
+   * The fetch every API request goes through. The hosted server passes one that presents its client certificate
+   * (hosted/client-certificate.ts); absent, the global fetch, exactly as before.
+   */
+  fetch?: typeof fetch
 }
 
 /**
@@ -245,7 +250,7 @@ export class ShataleClient {
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs)
 
     try {
-      const res = await fetch(`${this.baseURL}${path}`, {
+      const res = await (this.options.fetch ?? fetch)(`${this.baseURL}${path}`, {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
