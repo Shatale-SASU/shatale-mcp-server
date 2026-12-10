@@ -66,6 +66,28 @@ export function withUnknownOutcomeNamed<T extends { outcome: string }>(result: T
   }
 }
 
+/**
+ * What the agent is told when the person is asked about a SECOND purchase at a shop. A person who already has a
+ * purchase at a shop that hasn't finished is asked about another one there, whatever their own approval setting;
+ * the API answers it with status pending_approval and second_purchase_at_shop: true. Without a word on it the
+ * likely next move is to ask again, so the answer says to wait for the person — in the product's own words.
+ */
+export const SECOND_PURCHASE_AT_SHOP_NOTE =
+  "Waiting for the person's approval: they already have a purchase at this shop that hasn't finished, so " +
+  'Shatale is asking them before this second one goes ahead. Wait for their answer with ' +
+  "await_purchase_approval. Don't request it again."
+
+/**
+ * The API's answer, unchanged, with SECOND_PURCHASE_AT_SHOP_NOTE beside it as `note` — only while the purchase is
+ * pending_approval and marked as a second purchase at a shop. A `note` the API wrote itself is never replaced.
+ */
+export function withSecondPurchaseAtShopNoted(result: unknown): unknown {
+  if (result === null || typeof result !== 'object' || Array.isArray(result)) return result
+  const r = result as Record<string, unknown>
+  if (r.status !== 'pending_approval' || r.second_purchase_at_shop !== true || 'note' in r) return result
+  return { ...r, note: SECOND_PURCHASE_AT_SHOP_NOTE }
+}
+
 export interface PurchaseToolOptions {
   /**
    * Whether the active key is a sandbox key. NOT USED FOR A REFUSAL — SHAT-2611.
@@ -290,7 +312,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
             requires_shipping: input.requires_shipping,
           })
           // PCI: never surface raw PAN/CVV into the agent context.
-          return jsonResult(result)
+          return jsonResult(withSecondPurchaseAtShopNoted(result))
         } catch (err) {
           return errorResult(err, 'purchase_failed')
         }

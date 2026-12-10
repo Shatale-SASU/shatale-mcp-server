@@ -59,6 +59,7 @@
             "person_hold_currency": "string",
             "purchase_id": "string",
             "requires_shipping": "boolean",
+            "second_purchase_at_shop": "boolean",
             "status": "string",
             "updated_at": "string"
           }
@@ -259,6 +260,7 @@
             "person_payment_under_review": "boolean",
             "purchase_id": "string",
             "requires_shipping": "boolean",
+            "second_purchase_at_shop": "boolean",
             "status": "string",
             "updated_at": "string"
           }
@@ -562,6 +564,24 @@
             "status": "string",
             "updated_at": "string"
           }
+        },
+        {
+          "variant": "card_pending",
+          "source": "mapper: a created purchase held with no card, the sweep releasing at a known moment — deferred_reason card_pending, hold_release_at (SHAT-9051)",
+          "status": 200,
+          "shape": {
+            "category": "string",
+            "created_at": "string",
+            "deferred_message": "string",
+            "deferred_reason": "string",
+            "delegation_id": "null",
+            "hold_release_at": "string",
+            "is_ready": "boolean",
+            "purchase_id": "string",
+            "retry_advice": "string",
+            "status": "string",
+            "updated_at": "string"
+          }
         }
       ]
     },
@@ -651,6 +671,7 @@
             "person_refund": "string",
             "purchase_id": "string",
             "requires_shipping": "boolean",
+            "second_purchase_at_shop": "boolean",
             "status": "string",
             "updated_at": "string"
           }
