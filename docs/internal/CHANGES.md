@@ -5,6 +5,11 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A second purchase at a shop tells the agent to wait for the person.** When `request_purchase` is answered
+  with status `pending_approval` and `second_purchase_at_shop: true` (the person already has a purchase at that
+  shop that hasn't finished), the answer reaches the agent unchanged with a `note` after it: wait for the
+  person's answer with `await_purchase_approval`, and don't request it again. A `note` the API wrote itself is
+  kept. The copy of the API's answer fixture is taken again from the commit that adds the mark.
 - **Hosted mode presents a client certificate to the Shatale API.** The hosted server reaches the API
   through a load balancer that verifies a client certificate (mutual TLS). Every request it relays now goes
   over TLS 1.2 or newer with the pair from `SHATALE_MCP_CLIENT_CERT` and `SHATALE_MCP_CLIENT_KEY` (PEM);

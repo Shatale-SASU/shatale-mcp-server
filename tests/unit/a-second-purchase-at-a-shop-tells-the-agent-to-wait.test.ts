@@ -58,6 +58,12 @@ describe('request_purchase: a second purchase at a shop', () => {
     expect(got).toEqual({ ...sent, note: SECOND_PURCHASE_AT_SHOP_NOTE })
   })
 
+  test("the note comes after the API's own keys, in their order", async () => {
+    const sent = answer({ second_purchase_at_shop: true })
+    const got = await requestPurchaseAnswering(sent)
+    expect(Object.keys(got)).toEqual([...Object.keys(sent), 'note'])
+  })
+
   test('pending_approval for another reason: no sentence', async () => {
     const got = await requestPurchaseAnswering(answer({}))
     expect(got).not.toHaveProperty('note')
@@ -77,8 +83,10 @@ describe('request_purchase: a second purchase at a shop', () => {
     }
   })
 
-  test('a note the API wrote itself is never replaced', async () => {
-    const sent = answer({ second_purchase_at_shop: true, note: 'from the API' })
-    expect(await requestPurchaseAnswering(sent)).toEqual(sent)
+  test('a note the API wrote itself is never replaced — not even a null one', async () => {
+    for (const note of ['from the API', null, '']) {
+      const sent = answer({ second_purchase_at_shop: true, note })
+      expect(await requestPurchaseAnswering(sent), String(note)).toEqual(sent)
+    }
   })
 })
