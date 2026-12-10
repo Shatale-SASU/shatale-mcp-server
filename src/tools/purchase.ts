@@ -70,12 +70,14 @@ export function withUnknownOutcomeNamed<T extends { outcome: string }>(result: T
  * What the agent is told when the person is asked about a SECOND purchase at a shop. A person who already has a
  * purchase at a shop that hasn't finished is asked about another one there, whatever their own approval setting;
  * the API answers it with status pending_approval and second_purchase_at_shop: true. Without a word on it the
- * likely next move is to ask again, so the answer says to wait for the person — in the product's own words.
+ * likely next move is to ask again, so the answer says to wait for the person — in the product's own words. The
+ * mark is set whether or not the person's own threshold would have asked too, and the answer does not say which
+ * asked, so the sentence names no reason: only facts true in both cases.
  */
 export const SECOND_PURCHASE_AT_SHOP_NOTE =
-  "Waiting for the person's approval: they already have a purchase at this shop that hasn't finished, so " +
-  'Shatale is asking them before this second one goes ahead. Wait for their answer with ' +
-  "await_purchase_approval. Don't request it again."
+  "Waiting for the person's approval. They also already have a purchase at this shop that hasn't finished, " +
+  'so this is a second one. Wait for their answer with await_purchase_approval. ' +
+  "Don't request it again."
 
 /**
  * The API's answer, unchanged, with SECOND_PURCHASE_AT_SHOP_NOTE beside it as `note` — only while the purchase is

@@ -48,7 +48,7 @@ afterEach(() => {
 describe('request_purchase: a second purchase at a shop', () => {
   test('the sentence is the product text, byte for byte', () => {
     expect(SECOND_PURCHASE_AT_SHOP_NOTE).toBe(
-      "Waiting for the person's approval: they already have a purchase at this shop that hasn't finished, so Shatale is asking them before this second one goes ahead. Wait for their answer with await_purchase_approval. Don't request it again.",
+      "Waiting for the person's approval. They also already have a purchase at this shop that hasn't finished, so this is a second one. Wait for their answer with await_purchase_approval. Don't request it again.",
     )
   })
 
