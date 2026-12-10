@@ -20,10 +20,10 @@ import { PURCHASE_INSTRUCTIONS, TOOLS_THE_INSTRUCTIONS_NAME, instructionsFor } f
 
 /**
  * SHAT-9099 — the agent is told the order of a purchase, and that the person answers in Shatale, in the product's
- * words (Voland, 10.12.2026), byte for byte.
+ * words, byte for byte.
  *
  * MEASURED IN PRODUCTION, 10.12.2026: after the wait failed, the agent stopped and asked the person to tell it when
- * they had approved. The owner's word: the agent goes on by itself, and takes the person's name and e-mail from
+ * they had approved. The product's rule: the agent goes on by itself, and takes the person's name and e-mail from
  * Shatale. These texts are where it learns that — in the tool descriptions, in `next_step` beside the answers, in
  * the `instructions` the server gives on connect, and in the Hermes example's skill.
  *

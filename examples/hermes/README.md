@@ -49,6 +49,8 @@ With `untrusted`, Hermes runs the tools marked read-only without asking — refe
     timeout: 360
 ```
 
+You don't need this when Hermes connects to https://mcp.shatale.com: there each call answers within a minute.
+
 ## The shatale-payments skill
 
 `skills/shatale-payments/SKILL.md` teaches Hermes the order of a purchase. Install it with:

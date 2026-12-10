@@ -1,6 +1,6 @@
 /**
  * SHAT-9099. What this server tells the agent when it connects — `instructions` in the answer to `initialize` — in
- * the product's words (Voland, 10.12.2026), byte for byte: the order of a purchase, and that the person answers in
+ * the product's words, byte for byte: the order of a purchase, and that the person answers in
  * Shatale, not to the agent.
  *
  * ⚠️ GIVEN ONLY WHERE EVERY TOOL IT NAMES IS SERVED. A model told to call a tool that is not there does not fail, it

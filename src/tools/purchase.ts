@@ -120,7 +120,7 @@ export function withSecondPurchaseAtShopNoted(result: unknown): unknown {
 }
 
 /**
- * SHAT-9099. The order of a purchase, in the product's words (Voland, 10.12.2026), byte for byte — the first words
+ * SHAT-9099. The order of a purchase, in the product's words, byte for byte — the first words
  * of request_purchase, so an agent reads the order before it picks the tool. Ends with one space: the tool's own
  * description follows it.
  */
@@ -130,7 +130,7 @@ export const REQUEST_PURCHASE_ORDER =
   "get_checkout_customer and get_checkout_cardholder (don't ask the person for what they return); check the total; " +
   'reveal_card; pay once. If the shop shows an error, stop and call get_purchase_status. '
 
-/** await_purchase_approval on still_waiting (SHAT-9099, Voland's words byte for byte). */
+/** await_purchase_approval on still_waiting (SHAT-9099, the product's words byte for byte). */
 export const AWAIT_STILL_WAITING_SENTENCE =
   'or still_waiting, which means there is no card to pay with yet: call this again right away, and keep calling ' +
   'until the answer changes. Do not stop to ask the person to tell you; they answer in Shatale, not here.'
