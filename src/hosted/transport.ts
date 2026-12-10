@@ -6,6 +6,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { ShataleClient } from '../client.js'
 import { VERSION } from '../version.js'
 import { registerToolHandlers } from '../tool-server.js'
+import { instructionsFor } from '../instructions.js'
 import { buildHostedRoster, type HostedRoster } from './roster.js'
 import { challengeHeader, noTokenChallenge, type AuthChallenge } from './challenge.js'
 import type { ServiceIdentity } from './service-identity.js'
@@ -212,7 +213,12 @@ export function createHostedHandler(deps: HostedDeps): (req: IncomingMessage, re
       },
     })
     const roster = buildRoster(client)
-    const server = new Server({ name: 'shatale-mcp', version: VERSION }, { capabilities: { tools: {} } })
+    // SHAT-9099: the order of a purchase, said on connect — from this roster's own names, so a tool it names and
+    // this server does not serve takes the instructions away rather than send the agent looking for it.
+    const server = new Server(
+      { name: 'shatale-mcp', version: VERSION },
+      { capabilities: { tools: {} }, instructions: instructionsFor(roster.tools.map((t) => t.name)) },
+    )
     registerToolHandlers(server, roster.tools, roster.handlers)
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
     res.on('close', () => {

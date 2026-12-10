@@ -144,8 +144,8 @@ describe('waiting is one call, and it never polls the status tool', () => {
     const mod = tools()
     await mod.handlers.await_purchase_approval({ purchase_id: 'pur_spin' })
 
-    // A 50s budget at a 2s floor is ~25 calls. 40 leaves room for timing slack and still fails by
-    // three orders of magnitude if the floor is removed.
+    // A 55s window, less this client's 5s bound on one call (SHAT-9094), at a 2s floor is ~26 calls. 40
+    // leaves room for timing slack and still fails by three orders of magnitude if the floor is removed.
     expect(
       awaitCalls.length,
       `the wait made ${awaitCalls.length} requests inside its budget. The floor between iterations ` +

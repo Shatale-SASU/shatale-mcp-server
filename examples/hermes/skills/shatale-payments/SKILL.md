@@ -7,10 +7,13 @@ version: 1.0.0
 When the person asks you to buy something and Shatale is connected.
 
 ## Procedure
-1. Start the purchase with `request_purchase`: the merchant, the amount and currency, and what it is for.
-2. Wait for the person's answer with `await_purchase_approval`. The person approves or declines on a Shatale page; you cannot do it for them.
-3. If approved, get the card details with `reveal_card` and pay on the merchant's page. Use them only for this purchase, and don't repeat the card number back in the chat.
-4. If declined or expired, tell the person and stop. Do not start the same purchase again unless they ask.
+1. Start the purchase with `request_purchase`: the shop, the amount and currency, and what it is for.
+2. If it needs approval, call `await_purchase_approval` and keep calling it until the answer changes. The person approves or declines in Shatale; you cannot do it for them, and they don't need to write to you.
+3. If declined, expired or ended, tell the person and stop. Do not start the same purchase again unless they ask.
+4. Open the shop's page and fill it with `get_checkout_customer` (the person's name and email), `get_checkout_cardholder` (cardholder and billing address) and, if something is delivered, `get_shipping_address`. Ask the person only for what Shatale does not give you.
+5. Check that the total and any monthly option match what the person asked for.
+6. Get the card with `reveal_card` and pay once. Use it only for this purchase, and never write the card details in the chat.
+7. If the shop shows an error, stop, call `get_purchase_status` and tell the person. Do not pay again unless they ask.
 
 ## Pitfalls
 - Never invent an agent id or a purchase id: read them from Shatale's answers.

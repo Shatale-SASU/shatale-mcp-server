@@ -5,6 +5,25 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **`await_purchase_approval` answers before a 60-second timeout cuts it.** Each call to the API can take up to
+  the client's 30-second bound, and the wait used to check its 50-second budget only after an answer: with
+  answers at ~25 s a third call began at ~49 s and the tool answered at ~73 s, after the client or a load
+  balancer had already closed the request at 60 s. A call is now begun only if, run to that bound, it still ends
+  within 55 seconds of the start; with the API's usual answers the tool says `still_waiting` by ~50 s. The
+  five-minute wait for a client that asked for progress stays on stdio and the single-key HTTP transport, and is
+  bounded the same way; the hosted server never takes it, because it answers in one JSON response and progress
+  cannot reach the client.
+- **The agent is told the order of a purchase, and that the person answers in Shatale.** `request_purchase`'s
+  description begins with the order (its sentence "paying at the merchant is the next step, yours to take", which
+  said the order in one step, is removed). `await_purchase_approval` says that `still_waiting` means there is no
+  card yet and to call again right away without asking the person, and that reason `approved_getting_card` means
+  the person already approved. Answers carry a `next_step`: on `request_purchase` with `pending_approval` (wait)
+  or `payment_ready` (fill the form, check the total, reveal the card, pay once); on `await_purchase_approval` with
+  `still_waiting` (call again now) or `approved` when the purchase is `payment_ready` and not parked for review. A
+  `next_step` the API writes itself is kept. The server gives the same order as `instructions` on connect, in
+  every mode that serves all the tools it names (hosted; sandbox; live with money) — not in guest mode. On the
+  hosted server only, `get_checkout_customer` says the person already agreed to share their name and email with
+  the shop when they connected the agent. The Hermes example skill's Procedure follows the same order.
 - **A second purchase at a shop tells the agent to wait for the person.** When `request_purchase` is answered
   with status `pending_approval` and `second_purchase_at_shop: true` (the person already has a purchase at that
   shop that hasn't finished), the answer reaches the agent unchanged with a `note` after it: wait for the

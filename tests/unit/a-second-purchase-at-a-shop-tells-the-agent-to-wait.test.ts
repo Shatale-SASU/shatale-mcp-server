@@ -1,6 +1,6 @@
 import { describe, test, expect, vi, afterEach } from 'vitest'
 import { ShataleClient } from '../../src/client.js'
-import { createPurchaseTools, SECOND_PURCHASE_AT_SHOP_NOTE } from '../../src/tools/purchase.js'
+import { createPurchaseTools, SECOND_PURCHASE_AT_SHOP_NOTE, NEXT_STEP_AWAIT_APPROVAL } from '../../src/tools/purchase.js'
 
 /**
  * A SECOND PURCHASE AT A SHOP TELLS THE AGENT TO WAIT FOR THE PERSON.
@@ -55,13 +55,14 @@ describe('request_purchase: a second purchase at a shop', () => {
   test('pending_approval and marked: the API answer, unchanged, with the sentence as note', async () => {
     const sent = answer({ second_purchase_at_shop: true })
     const got = await requestPurchaseAnswering(sent)
-    expect(got).toEqual({ ...sent, note: SECOND_PURCHASE_AT_SHOP_NOTE })
+    // SHAT-9099: every pending_approval answer also carries next_step, after the note.
+    expect(got).toEqual({ ...sent, note: SECOND_PURCHASE_AT_SHOP_NOTE, next_step: NEXT_STEP_AWAIT_APPROVAL })
   })
 
   test("the note comes after the API's own keys, in their order", async () => {
     const sent = answer({ second_purchase_at_shop: true })
     const got = await requestPurchaseAnswering(sent)
-    expect(Object.keys(got)).toEqual([...Object.keys(sent), 'note'])
+    expect(Object.keys(got)).toEqual([...Object.keys(sent), 'note', 'next_step'])
   })
 
   test('pending_approval for another reason: no sentence', async () => {
@@ -86,7 +87,7 @@ describe('request_purchase: a second purchase at a shop', () => {
   test('a note the API wrote itself is never replaced — not even a null one', async () => {
     for (const note of ['from the API', null, '']) {
       const sent = answer({ second_purchase_at_shop: true, note })
-      expect(await requestPurchaseAnswering(sent), String(note)).toEqual(sent)
+      expect(await requestPurchaseAnswering(sent), String(note)).toEqual({ ...sent, next_step: NEXT_STEP_AWAIT_APPROVAL })
     }
   })
 })
