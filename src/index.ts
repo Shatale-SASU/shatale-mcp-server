@@ -23,6 +23,7 @@ import { createCatalogTools } from './tools/catalog.js'
 import { createCommonTools, isSandboxKey } from './tools/common.js'
 import type { ToolDefinition, ToolHandler } from './types.js'
 import { registerToolHandlers } from './tool-server.js'
+import { instructionsFor } from './instructions.js'
 import { readHostedSwitch } from './hosted/switch.js'
 
 const apiKey = process.env.SHATALE_API_KEY ?? ''
@@ -515,7 +516,11 @@ function getPromptMessages(name: string, args: Record<string, string | undefined
 export function createConfiguredServer(): Server {
   const server = new Server(
     { name: 'shatale-mcp', version: VERSION },
-    { capabilities: { tools: {}, resources: {}, prompts: {} } },
+    {
+      capabilities: { tools: {}, resources: {}, prompts: {} },
+      // SHAT-9099: the order of a purchase, said on connect — only in a mode that serves every tool it names.
+      instructions: instructionsFor(allTools.map((t) => t.name)),
+    },
   )
   // list_tools and call_tool — one dispatch for this server and the hosted one (tool-server.ts).
   registerToolHandlers(server, allTools, allHandlers)

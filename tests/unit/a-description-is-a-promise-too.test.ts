@@ -47,6 +47,9 @@ describe('request_purchase does not promise a completed payment', () => {
     expect(d).toMatch(/onboarding/i)
     expect(d).toMatch(/approval/i)
     expect(d, 'it must say the payment itself is still the caller\'s step').toMatch(/payment_ready|next step/i)
+    // SHAT-9099: the sentence that said so at payment_ready gave way to the order the description begins with,
+    // which says it in the agent's own steps — and the regex above would now pass on the shipping sentence alone.
+    expect(d).toContain('reveal_card; pay once.')
   })
 })
 

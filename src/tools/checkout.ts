@@ -102,6 +102,17 @@ const SHIPPING_ADDRESS_FIELDS = [
 ] as const
 
 /**
+ * SHAT-9099, the product's words byte for byte (with the leading space: it follows the description). ON THE HOSTED
+ * SERVER ONLY, because only there is it true: the person connected the agent through the consent screen, whose line
+ * for purchases:write says it may "share your name, email and delivery address with the store to complete checkout"
+ * (the consent screen). A publisher key's person never sees that
+ * screen, and no consent of the same reach was found on that path, so its description does not claim one.
+ */
+export const CUSTOMER_ALREADY_AGREED =
+  ' The person already agreed to share these with the shop when they connected you: fill them in without asking. ' +
+  'Ask only for what is missing here.'
+
+/**
  * `hosted`: the person is the one the request's token was granted for, and the API takes them from
  * the grant — not asked for, and no line naming the caller's ids is written.
  */
@@ -150,7 +161,8 @@ export function createCheckoutTools(client: ShataleClient, options: { hosted?: b
         description:
           "The BUYER / customer identity to put in a merchant's name, email and customer/donor " +
           'fields: the end-user this purchase is for. This is NOT the cardholder — use ' +
-          'get_checkout_cardholder for the cardholder/billing fields.',
+          'get_checkout_cardholder for the cardholder/billing fields.' +
+          (hosted ? CUSTOMER_ALREADY_AGREED : ''),
         inputSchema: {
           type: 'object',
           properties: purchaseIdProperty,

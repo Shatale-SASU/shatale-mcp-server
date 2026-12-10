@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ShataleClient } from '../client.js'
+import { DEFAULT_REQUEST_TIMEOUT_MS, type ShataleClient } from '../client.js'
 import type { ToolModule } from '../types.js'
 import { jsonResult, textResult } from '../types.js'
 import { errorResult } from '../errors.js'
@@ -41,6 +41,35 @@ export { redactPurchaseCard } from '../redact.js'
  * fires in normal operation and is the whole defence when normal operation stops.
  */
 const MIN_POLL_INTERVAL_MS = 2_000
+
+/**
+ * SHAT-9094. The shortest timeout between the agent and the answer of await_purchase_approval: the public load
+ * balancer in front of the hosted server closes a connection that carries nothing for 60 seconds, and an MCP SDK
+ * client gives a request 60 seconds unless told otherwise. The hosted server answers each request as one JSON
+ * document (hosted/transport.ts), so nothing crosses that connection until the tool returns: the whole wait has
+ * to fit under it.
+ *
+ * ⚠️ MEASURED IN PRODUCTION ON 10.12.2026, AND THIS IS WHAT IT REPLACES. The wait was a 50-second budget checked
+ * only AFTER an answer. Each call holds for the API's own budget (~25 s), so the second answer came at ~49 s, under
+ * 50, and a third call began and ended at ~73 s; the agent's request was cut at exactly 60.0 s. A deadline checked
+ * after the fact bounds when the LAST CALL BEGINS, not when the answer leaves.
+ */
+export const SHORTEST_TIMEOUT_ON_THE_PATH_MS = 60_000
+
+/** Room left under that timeout for the answer to be written and to travel back. */
+export const ANSWER_MARGIN_MS = 5_000
+
+/** How long the wait may last where nothing listens for progress, or progress cannot reach the wire. */
+export const SHORT_WAIT_MS = SHORTEST_TIMEOUT_ON_THE_PATH_MS - ANSWER_MARGIN_MS
+
+/** How long it may last where the client listens for progress and the progress reaches it (stdio, single-key HTTP). */
+export const LONG_WAIT_MS = 5 * 60_000
+
+/** The client's own bound on one request, read from the client that will make the call. */
+function perCallLimitOf(client: ShataleClient): number {
+  const ms = (client as { requestTimeoutMs?: unknown }).requestTimeoutMs
+  return typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? ms : DEFAULT_REQUEST_TIMEOUT_MS
+}
 
 /**
  * The outcomes this release knows. `ended` is new (SHAT-4363, shatale-api #3203): a cancelled,
@@ -90,6 +119,121 @@ export function withSecondPurchaseAtShopNoted(result: unknown): unknown {
   return { ...r, note: SECOND_PURCHASE_AT_SHOP_NOTE }
 }
 
+/**
+ * SHAT-9099. The order of a purchase, in the product's words, byte for byte — the first words
+ * of request_purchase, so an agent reads the order before it picks the tool. Ends with one space: the tool's own
+ * description follows it.
+ */
+export const REQUEST_PURCHASE_ORDER =
+  'Start here to buy something for the person. The order is: request_purchase; await_purchase_approval until the ' +
+  "answer changes (the person answers in Shatale, don't ask them to write to you); fill the shop's form with " +
+  "get_checkout_customer and get_checkout_cardholder (don't ask the person for what they return); check the total; " +
+  'reveal_card; pay once. If the shop shows an error, stop and call get_purchase_status. '
+
+/** await_purchase_approval on still_waiting (SHAT-9099, the product's words byte for byte). */
+export const AWAIT_STILL_WAITING_SENTENCE =
+  'or still_waiting, which means there is no card to pay with yet: call this again right away, and keep calling ' +
+  'until the answer changes. Do not stop to ask the person to tell you; they answer in Shatale, not here.'
+
+/** await_purchase_approval on the reason the API gives a still_waiting whose card is being made (SHAT-9099). */
+export const AWAIT_APPROVED_GETTING_CARD_SENTENCE =
+  'With reason approved_getting_card, the person has already approved and the card is being prepared: do not ask ' +
+  'them again.'
+
+/**
+ * SHAT-9099. `next_step` beside the API's answer: what to do now, in the product's words, byte for byte. Only where
+ * the answer leaves one thing to do — none for declined, expired, ended, or an outcome this release does not know.
+ */
+export const NEXT_STEP_AWAIT_APPROVAL =
+  "Call await_purchase_approval and keep calling it until the answer changes. Don't ask the person to write to you."
+/**
+ * The pay step, CONDITIONAL, in the product's words, byte for byte (SHAT-9099).
+ *
+ * 🔴 CONDITIONAL BECAUSE THE SAME ANSWER COMES BACK AFTER THE PAYMENT. Once the agent has paid, the purchase stays
+ * payment_ready for hours or days, until the shop collects the money; a repeated request_purchase with the same key
+ * (an idempotent replay) and a repeated await_purchase_approval answer exactly as before the payment. Nothing in
+ * those answers says the card was used, so an unconditional «reveal_card and pay once» there is a path to a second
+ * payment. The text therefore asks the agent first whether it has paid, and says what an unmoving status means.
+ */
+export const NEXT_STEP_PAY_IF_NOT_PAID =
+  "If you haven't submitted payment for this purchase yet: fill the shop's form with get_checkout_customer and " +
+  'get_checkout_cardholder, check the total, then reveal_card and pay once. If you have submitted it, or aren\'t ' +
+  'sure, do not pay again: check the shop\'s page and call get_purchase_status. After you pay, the status can stay ' +
+  'payment_ready for hours or days until the shop collects the money; that does not mean the payment failed.'
+export const NEXT_STEP_STILL_WAITING =
+  "Call await_purchase_approval again now. Don't ask the person to write to you."
+
+/**
+ * The fields of a purchase answer that say money has already moved, or that the card must not be used again. ANY of
+ * them speaking — present with a value other than null, false or "" — takes the pay step away. In the API's own
+ * names, as its purchase answers write them:
+ *   money_not_collected   — the shop was paid by us and the person's hold was released (only beside payment_ready);
+ *   money_may_have_moved  — after an approval a checkout was refused again: money may have gone (false is "no");
+ *   last_checkout_refusal — a refusal of the card at checkout still stands;
+ *   person_payment        — the person's payment for a purchase whose shop was paid by us (any state, "none" too);
+ *   issuer_refusal        — the card issuer declined the purchase;
+ *   parked_for_review     — a card lease of the purchase waits for review, and the hold stands;
+ *   person_refund         — the money taken from the person's card is being returned, or was.
+ * A value this release does not know counts as speaking: on money the safe reading of a word we cannot read is «stop».
+ */
+export const FIELDS_THAT_TAKE_THE_PAY_STEP_AWAY = [
+  'money_not_collected',
+  'money_may_have_moved',
+  'last_checkout_refusal',
+  'person_payment',
+  'issuer_refusal',
+  'parked_for_review',
+  'person_refund',
+] as const
+
+function speaks(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== false && value !== ''
+}
+
+/**
+ * Whether the answer leaves a pay step at all: the purchase is payment_ready — the status at which its card has been
+ * issued and can still be used; `completed` also has a card, and has been paid with it — the API does not say it is
+ * not ready (is_ready false), and none of FIELDS_THAT_TAKE_THE_PAY_STEP_AWAY speaks.
+ *
+ * ⚠️ NOT `completed`. await_purchase_approval answers `approved` for a completed purchase too, and that one has been
+ * paid: telling the agent to pay would be the second payment the order forbids.
+ */
+function leavesAPayStep(purchase: unknown): boolean {
+  if (purchase === null || typeof purchase !== 'object' || Array.isArray(purchase)) return false
+  const p = purchase as Record<string, unknown>
+  if (p.status !== 'payment_ready') return false
+  if (p.is_ready === false) return false
+  return !FIELDS_THAT_TAKE_THE_PAY_STEP_AWAY.some((field) => speaks(p[field]))
+}
+
+/**
+ * The answer of request_purchase with `next_step` after the API's own keys: wait on pending_approval; on payment_ready
+ * the conditional pay step, unless the answer takes it away (leavesAPayStep); nothing otherwise. An idempotent replay
+ * gets the same conditional text — that is what the condition is for. A `next_step` the API wrote itself is kept.
+ */
+export function withRequestNextStep(result: unknown): unknown {
+  if (result === null || typeof result !== 'object' || Array.isArray(result)) return result
+  const r = result as Record<string, unknown>
+  if ('next_step' in r) return result
+  if (r.status === 'pending_approval') return { ...r, next_step: NEXT_STEP_AWAIT_APPROVAL }
+  if (leavesAPayStep(r)) return { ...r, next_step: NEXT_STEP_PAY_IF_NOT_PAID }
+  return result
+}
+
+/**
+ * The answer of await_purchase_approval with `next_step` after the API's own keys — every key the API wrote,
+ * `reason` among them, is kept as written. still_waiting: call again now, whatever its reason. approved: the
+ * conditional pay step, only when the purchase in the answer leaves one (leavesAPayStep). Nothing on any other outcome.
+ */
+export function withAwaitNextStep<T extends { outcome: string; purchase?: unknown }>(result: T): T | (T & { next_step: string }) {
+  if ('next_step' in result) return result
+  if (result.outcome === 'still_waiting') return { ...result, next_step: NEXT_STEP_STILL_WAITING }
+  if (result.outcome === 'approved' && leavesAPayStep(result.purchase)) {
+    return { ...result, next_step: NEXT_STEP_PAY_IF_NOT_PAID }
+  }
+  return result
+}
+
 export interface PurchaseToolOptions {
   /**
    * Whether the active key is a sandbox key. NOT USED FOR A REFUSAL — SHAT-2611.
@@ -131,11 +275,15 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
           // (apps/api/internal/purchases/service.go). Even payment_ready only means a card was
           // issued; paying at the merchant is still the agent's own step. An agent told the call
           // executes the payment reports success on a purchase that is waiting for a human.
+          //
+          // SHAT-9099: the order of the whole purchase comes first (REQUEST_PURCHASE_ORDER). The sentence that
+          // said the order in one step here — at payment_ready "paying at the merchant is the next step" — is
+          // gone: the order says what comes after payment_ready, and that sentence skipped the form and the card.
+          REQUEST_PURCHASE_ORDER +
           'Request a purchase on behalf of a user. Shatale checks it against the spending policies ' +
           'and answers with a STATUS to act on — it does not complete the payment. The answer may ' +
           'say the user must finish onboarding, that a delegation is missing, that policy blocked ' +
-          'it, or that it is waiting for approval. When it reaches payment_ready a card has been ' +
-          'issued for it and paying at the merchant is the next step, yours to take. If the goods are ' +
+          'it, or that it is waiting for approval. If the goods are ' +
           'physical, pass requires_shipping: true. When the person has no shipping address on file ' +
           'the answer is blocked with block_reason shipping_address_required, state action_required, ' +
           'requirements [{type: shipping_address, status: missing}] and a next_action of type ' +
@@ -220,8 +368,11 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
         title: 'Waits for the person to approve or decline a purchase.',
         description:
           'Wait for the person to answer a purchase that needs their approval, instead of polling. ' +
-          'Returns approved, declined, expired, ended — or still_waiting, which means nobody has answered ' +
-          'yet and you may call this again. ended means there will be no answer: the purchase was ' +
+          'Returns approved, declined, expired, ended — ' +
+          AWAIT_STILL_WAITING_SENTENCE +
+          ' ' +
+          AWAIT_APPROVED_GETTING_CARD_SENTENCE +
+          ' ended means there will be no answer: the purchase was ' +
           'cancelled, abandoned or failed, its payment hold expired, or it was stopped without the person ' +
           'being asked; its reason field ' +
           'says which, so tell the person what happened, not that they declined. approved with reason ' +
@@ -314,7 +465,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
             requires_shipping: input.requires_shipping,
           })
           // PCI: never surface raw PAN/CVV into the agent context.
-          return jsonResult(withSecondPurchaseAtShopNoted(result))
+          return jsonResult(withRequestNextStep(withSecondPurchaseAtShopNoted(result)))
         } catch (err) {
           return errorResult(err, 'purchase_failed')
         }
@@ -332,6 +483,15 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
        * stands, so this finishes inside it. With one, it waits longer — and still stops, because a
        * tool that never returns is a tool that cannot be retried.
        *
+       * 🔴 AND ON THE HOSTED SERVER A TOKEN BUYS NOTHING (SHAT-9094). Its answer is one JSON document
+       * (hosted/transport.ts, enableJsonResponse): a progress notification never reaches the wire, the
+       * connection carries nothing until the tool returns, and the load balancer cuts it at 60 s. So
+       * there the wait is the short one whatever the client sent.
+       *
+       * 🔴 THE WINDOW IS CHECKED BEFORE A CALL, NOT AFTER AN ANSWER (SHAT-9094). A call is begun only if,
+       * run to the client's own bound on one request, it still ends inside the window. Checked after an
+       * answer, the window bounded when the last call BEGAN, and the answer left up to a whole call later.
+       *
        * Either way it ends by RETURNING still_waiting rather than failing. The outcome is read from
        * the purchase, never consumed, so calling again loses nothing.
        */
@@ -342,36 +502,36 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
         const who = readPerson(args, 'await_purchase_approval', id.value, hosted)
         if (!who.ok) return who.result
 
-        // Without a listener: stay inside the SDK's 60s default. With one: a few minutes, then hand
-        // the decision back to the agent. Neither number is a preference — the first is the host's
-        // timeout, the second is how long we are willing to hold a stdio request open.
-        const budgetMs = ctx?.hasProgressToken ? 5 * 60_000 : 50_000
-        const deadline = Date.now() + budgetMs
+        // The long wait only where progress reaches a client that listens for it; otherwise the short one, under the
+        // shortest timeout on the path. Neither number is a preference: see SHORT_WAIT_MS and LONG_WAIT_MS.
+        const windowMs = !hosted && ctx?.hasProgressToken === true ? LONG_WAIT_MS : SHORT_WAIT_MS
+        // A monotonic clock: the wall clock can be set back or forward while the wait runs.
+        const endsBy = performance.now() + windowMs
+        const perCallMs = perCallLimitOf(client)
+        const answer = (result: { outcome: string; reason?: string; purchase?: unknown }) =>
+          markServedWithoutPerson(
+            jsonResult(withAwaitNextStep(withUnknownOutcomeNamed(result))),
+            'await_purchase_approval',
+            who.person,
+            hosted,
+          )
 
         try {
           for (;;) {
-            const startedAt = Date.now()
+            const startedAt = performance.now()
             const result = await client.awaitPurchaseApproval(id.value, who.person)
-            if (result.outcome !== 'still_waiting') {
-              return markServedWithoutPerson(
-                jsonResult(withUnknownOutcomeNamed(result)),
-                'await_purchase_approval',
-                who.person,
-                hosted,
-              )
-            }
-            if (Date.now() >= deadline) {
-              // Not a failure: nobody has answered yet. Saying so, and being callable again, is what
-              // keeps this honest when the host gives us less time than the person takes.
-              return markServedWithoutPerson(jsonResult(result), 'await_purchase_approval', who.person, hosted)
-            }
+            if (result.outcome !== 'still_waiting') return answer(result)
             await ctx?.reportProgress('waiting for the account holder to answer')
 
             // The pace is OURS, not the far side's — see MIN_POLL_INTERVAL_MS above.
-            const elapsed = Date.now() - startedAt
+            const elapsed = performance.now() - startedAt
             if (elapsed < MIN_POLL_INTERVAL_MS) {
               await new Promise((r) => setTimeout(r, MIN_POLL_INTERVAL_MS - elapsed))
             }
+            // Before the next call: one that could still be running when the window ends is not begun. Not a
+            // failure — nobody has answered yet, and saying so, callable again, keeps this honest when the
+            // host gives us less time than the person takes.
+            if (performance.now() + perCallMs > endsBy) return answer(result)
           }
         } catch (err) {
           return errorResult(err, 'await_approval_failed')

@@ -133,6 +133,9 @@ export function toPurchaseWireBody(
   return body
 }
 
+/** How long ONE request to the API may take, headers and body, unless the client is built with another bound. */
+export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000
+
 export class ShataleClient {
   /**
    * @param timeoutMs how long ONE request may take, headers AND body. Defaults to the 30s the
@@ -143,9 +146,17 @@ export class ShataleClient {
   constructor(
     private readonly baseURL: string,
     private readonly apiKey: string,
-    private readonly timeoutMs: number = 30_000,
+    private readonly timeoutMs: number = DEFAULT_REQUEST_TIMEOUT_MS,
     private readonly options: ClientOptions = {},
   ) {}
+
+  /**
+   * The bound on ONE request, as this client enforces it. await_purchase_approval plans its wait with it (SHAT-9094):
+   * a call is begun only if, run to this bound, it still ends inside the time the tool has.
+   */
+  get requestTimeoutMs(): number {
+    return this.timeoutMs
+  }
 
   /**
    * What this process is RUNNING WITH — read from the key it holds, never from a flag someone set.
