@@ -14,8 +14,9 @@ export const PURCHASE_INSTRUCTIONS =
   "changes. The person answers in Shatale, so don't ask them to write to you. 3) Fill the shop's form with " +
   'get_checkout_customer (name and email of the person), get_checkout_cardholder (cardholder and billing address) ' +
   "and, if something is delivered, get_shipping_address. Don't ask the person for what Shatale gives you. 4) Check " +
-  'that the total and any monthly option match what the person asked for. 5) reveal_card, then pay once. Never ' +
-  "write the card details in a message. 6) If the shop shows an error, stop, call get_purchase_status and tell the " +
+  'that the total and any monthly option match what the person asked for. 5) reveal_card, then pay once. After that the ' +
+  "status can stay payment_ready until the shop collects the money: don't pay again. Never write the card details " +
+  "in a message. 6) If the shop shows an error, stop, call get_purchase_status and tell the " +
   "person. Don't pay again or start a new purchase unless they ask."
 
 /** Every tool PURCHASE_INSTRUCTIONS names. A test holds this list to the text, so neither can drift alone. */

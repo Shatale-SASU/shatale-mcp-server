@@ -10,7 +10,8 @@ import {
   AWAIT_STILL_WAITING_SENTENCE,
   AWAIT_APPROVED_GETTING_CARD_SENTENCE,
   NEXT_STEP_AWAIT_APPROVAL,
-  NEXT_STEP_PAY,
+  NEXT_STEP_PAY_IF_NOT_PAID,
+  FIELDS_THAT_TAKE_THE_PAY_STEP_AWAY,
   NEXT_STEP_STILL_WAITING,
   SECOND_PURCHASE_AT_SHOP_NOTE,
 } from '../../src/tools/purchase.js'
@@ -40,11 +41,11 @@ const GETTING_CARD =
 const ALREADY_AGREED =
   ' The person already agreed to share these with the shop when they connected you: fill them in without asking. Ask only for what is missing here.'
 const INSTRUCTIONS =
-  "Use Shatale to buy things for the person. Order: 1) request_purchase with the shop, the amount, the currency and what it is for. 2) If it needs approval, call await_purchase_approval and keep calling it until the answer changes. The person answers in Shatale, so don't ask them to write to you. 3) Fill the shop's form with get_checkout_customer (name and email of the person), get_checkout_cardholder (cardholder and billing address) and, if something is delivered, get_shipping_address. Don't ask the person for what Shatale gives you. 4) Check that the total and any monthly option match what the person asked for. 5) reveal_card, then pay once. Never write the card details in a message. 6) If the shop shows an error, stop, call get_purchase_status and tell the person. Don't pay again or start a new purchase unless they ask."
+  "Use Shatale to buy things for the person. Order: 1) request_purchase with the shop, the amount, the currency and what it is for. 2) If it needs approval, call await_purchase_approval and keep calling it until the answer changes. The person answers in Shatale, so don't ask them to write to you. 3) Fill the shop's form with get_checkout_customer (name and email of the person), get_checkout_cardholder (cardholder and billing address) and, if something is delivered, get_shipping_address. Don't ask the person for what Shatale gives you. 4) Check that the total and any monthly option match what the person asked for. 5) reveal_card, then pay once. After that the status can stay payment_ready until the shop collects the money: don't pay again. Never write the card details in a message. 6) If the shop shows an error, stop, call get_purchase_status and tell the person. Don't pay again or start a new purchase unless they ask."
 const NEXT_AWAIT =
   "Call await_purchase_approval and keep calling it until the answer changes. Don't ask the person to write to you."
 const NEXT_PAY =
-  "Get the person's name and email with get_checkout_customer and the billing details with get_checkout_cardholder, check the total, then reveal_card and pay once."
+  "If you haven't submitted payment for this purchase yet: fill the shop's form with get_checkout_customer and get_checkout_cardholder, check the total, then reveal_card and pay once. If you have submitted it, or aren't sure, do not pay again: check the shop's page and call get_purchase_status. After you pay, the status can stay payment_ready for hours or days until the shop collects the money; that does not mean the payment failed."
 const NEXT_STILL = "Call await_purchase_approval again now. Don't ask the person to write to you."
 const PROCEDURE = [
   '1. Start the purchase with `request_purchase`: the shop, the amount and currency, and what it is for.',
@@ -52,7 +53,7 @@ const PROCEDURE = [
   '3. If declined, expired or ended, tell the person and stop. Do not start the same purchase again unless they ask.',
   "4. Open the shop's page and fill it with `get_checkout_customer` (the person's name and email), `get_checkout_cardholder` (cardholder and billing address) and, if something is delivered, `get_shipping_address`. Ask the person only for what Shatale does not give you.",
   '5. Check that the total and any monthly option match what the person asked for.',
-  '6. Get the card with `reveal_card` and pay once. Use it only for this purchase, and never write the card details in the chat.',
+  "6. Get the card with `reveal_card` and pay once. The status can stay `payment_ready` for hours or days after that; don't pay again because of it. Use it only for this purchase, and never write the card details in the chat.",
   '7. If the shop shows an error, stop, call `get_purchase_status` and tell the person. Do not pay again unless they ask.',
 ].join('\n')
 
@@ -87,7 +88,7 @@ describe('the words are the product\'s, byte for byte', () => {
     expect(CUSTOMER_ALREADY_AGREED).toBe(ALREADY_AGREED)
     expect(PURCHASE_INSTRUCTIONS).toBe(INSTRUCTIONS)
     expect(NEXT_STEP_AWAIT_APPROVAL).toBe(NEXT_AWAIT)
-    expect(NEXT_STEP_PAY).toBe(NEXT_PAY)
+    expect(NEXT_STEP_PAY_IF_NOT_PAID).toBe(NEXT_PAY)
     expect(NEXT_STEP_STILL_WAITING).toBe(NEXT_STILL)
   })
 
@@ -137,7 +138,9 @@ describe('get_checkout_customer: the person already agreed — only where they d
 
 describe('the instructions on connect', () => {
   test('the list of tools they name is the list in the text', () => {
+    // Every snake_case word in the text is a tool it names — or the one purchase status it names.
     const named = new Set(INSTRUCTIONS.match(/\b[a-z]+(?:_[a-z]+)+\b/g))
+    named.delete('payment_ready')
     expect([...named].sort()).toEqual([...TOOLS_THE_INSTRUCTIONS_NAME].sort())
   })
 

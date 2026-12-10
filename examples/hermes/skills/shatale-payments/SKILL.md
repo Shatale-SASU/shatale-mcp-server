@@ -12,7 +12,7 @@ When the person asks you to buy something and Shatale is connected.
 3. If declined, expired or ended, tell the person and stop. Do not start the same purchase again unless they ask.
 4. Open the shop's page and fill it with `get_checkout_customer` (the person's name and email), `get_checkout_cardholder` (cardholder and billing address) and, if something is delivered, `get_shipping_address`. Ask the person only for what Shatale does not give you.
 5. Check that the total and any monthly option match what the person asked for.
-6. Get the card with `reveal_card` and pay once. Use it only for this purchase, and never write the card details in the chat.
+6. Get the card with `reveal_card` and pay once. The status can stay `payment_ready` for hours or days after that; don't pay again because of it. Use it only for this purchase, and never write the card details in the chat.
 7. If the shop shows an error, stop, call `get_purchase_status` and tell the person. Do not pay again unless they ask.
 
 ## Pitfalls

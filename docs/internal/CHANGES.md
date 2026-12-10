@@ -17,9 +17,14 @@ History before 2.1.2 is in git history (the former CHANGELOG.md).
   description begins with the order (its sentence "paying at the merchant is the next step, yours to take", which
   said the order in one step, is removed). `await_purchase_approval` says that `still_waiting` means there is no
   card yet and to call again right away without asking the person, and that reason `approved_getting_card` means
-  the person already approved. Answers carry a `next_step`: on `request_purchase` with `pending_approval` (wait)
-  or `payment_ready` (fill the form, check the total, reveal the card, pay once); on `await_purchase_approval` with
-  `still_waiting` (call again now) or `approved` when the purchase is `payment_ready` and not parked for review. A
+  the person already approved. Answers carry a `next_step`: on `request_purchase` with `pending_approval` (wait);
+  on `await_purchase_approval` with `still_waiting` (call again now). On `request_purchase` at `payment_ready` and
+  on `await_purchase_approval` `approved` at `payment_ready` the pay step is CONDITIONAL — pay only if you have not
+  submitted payment yet, and a status that stays `payment_ready` after paying does not mean it failed — because a
+  replay with the same key and a repeated wait answer the same way after the payment as before it. There is no
+  pay step at all when the purchase is not ready (`is_ready: false`) or any of `money_not_collected`,
+  `money_may_have_moved`, `last_checkout_refusal`, `person_payment`, `issuer_refusal`, `parked_for_review`,
+  `person_refund` is present with a value other than null, false or empty. A
   `next_step` the API writes itself is kept. The server gives the same order as `instructions` on connect, in
   every mode that serves all the tools it names (hosted; sandbox; live with money) — not in guest mode. On the
   hosted server only, `get_checkout_customer` says the person already agreed to share their name and email with

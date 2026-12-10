@@ -146,49 +146,91 @@ export const AWAIT_APPROVED_GETTING_CARD_SENTENCE =
  */
 export const NEXT_STEP_AWAIT_APPROVAL =
   "Call await_purchase_approval and keep calling it until the answer changes. Don't ask the person to write to you."
-export const NEXT_STEP_PAY =
-  "Get the person's name and email with get_checkout_customer and the billing details with " +
-  'get_checkout_cardholder, check the total, then reveal_card and pay once.'
+/**
+ * The pay step, CONDITIONAL, in the product's words, byte for byte (SHAT-9099).
+ *
+ * 🔴 CONDITIONAL BECAUSE THE SAME ANSWER COMES BACK AFTER THE PAYMENT. Once the agent has paid, the purchase stays
+ * payment_ready for hours or days, until the shop collects the money; a repeated request_purchase with the same key
+ * (an idempotent replay) and a repeated await_purchase_approval answer exactly as before the payment. Nothing in
+ * those answers says the card was used, so an unconditional «reveal_card and pay once» there is a path to a second
+ * payment. The text therefore asks the agent first whether it has paid, and says what an unmoving status means.
+ */
+export const NEXT_STEP_PAY_IF_NOT_PAID =
+  "If you haven't submitted payment for this purchase yet: fill the shop's form with get_checkout_customer and " +
+  'get_checkout_cardholder, check the total, then reveal_card and pay once. If you have submitted it, or aren\'t ' +
+  'sure, do not pay again: check the shop\'s page and call get_purchase_status. After you pay, the status can stay ' +
+  'payment_ready for hours or days until the shop collects the money; that does not mean the payment failed.'
 export const NEXT_STEP_STILL_WAITING =
   "Call await_purchase_approval again now. Don't ask the person to write to you."
 
 /**
- * Whether the answer shows a card to pay with: the purchase is payment_ready — the one status at which the API has
- * issued the purchase's card and serves its reveal (purchases.Purchase.IsReady) — and not parked for review.
- *
- * ⚠️ NOT `completed`. The API answers `approved` for payment_ready AND for completed (approvalOutcomeOf), and a
- * completed purchase has been paid: telling the agent to reveal the card and pay would be the second payment the
- * order forbids. ⚠️ NOT a purchase parked for review: the issuer declined it and the money was not collected, and
- * whether its card can be shown again is not known here — no instruction is better than a wrong one on money.
+ * The fields of a purchase answer that say money has already moved, or that the card must not be used again. ANY of
+ * them speaking — present with a value other than null, false or "" — takes the pay step away. In the API's own
+ * names, as its purchase answers write them:
+ *   money_not_collected   — the shop was paid by us and the person's hold was released (only beside payment_ready);
+ *   money_may_have_moved  — after an approval a checkout was refused again: money may have gone (false is "no");
+ *   last_checkout_refusal — a refusal of the card at checkout still stands;
+ *   person_payment        — the person's payment for a purchase whose shop was paid by us (any state, "none" too);
+ *   issuer_refusal        — the card issuer declined the purchase;
+ *   parked_for_review     — a card lease of the purchase waits for review, and the hold stands;
+ *   person_refund         — the money taken from the person's card is being returned, or was.
+ * A value this release does not know counts as speaking: on money the safe reading of a word we cannot read is «stop».
  */
-function showsACardToPayWith(purchase: unknown): boolean {
-  if (purchase === null || typeof purchase !== 'object' || Array.isArray(purchase)) return false
-  const p = purchase as Record<string, unknown>
-  return p.status === 'payment_ready' && p.parked_for_review !== true
+export const FIELDS_THAT_TAKE_THE_PAY_STEP_AWAY = [
+  'money_not_collected',
+  'money_may_have_moved',
+  'last_checkout_refusal',
+  'person_payment',
+  'issuer_refusal',
+  'parked_for_review',
+  'person_refund',
+] as const
+
+function speaks(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== false && value !== ''
 }
 
 /**
- * The answer of request_purchase with `next_step` after the API's own keys: wait on pending_approval, fill the form
- * and pay on payment_ready, nothing otherwise. A `next_step` the API wrote itself is never replaced.
+ * Whether the answer leaves a pay step at all: the purchase is payment_ready — the status at which its card has been
+ * issued and can still be used; `completed` also has a card, and has been paid with it — the API does not say it is
+ * not ready (is_ready false), and none of FIELDS_THAT_TAKE_THE_PAY_STEP_AWAY speaks.
+ *
+ * ⚠️ NOT `completed`. await_purchase_approval answers `approved` for a completed purchase too, and that one has been
+ * paid: telling the agent to pay would be the second payment the order forbids.
+ */
+function leavesAPayStep(purchase: unknown): boolean {
+  if (purchase === null || typeof purchase !== 'object' || Array.isArray(purchase)) return false
+  const p = purchase as Record<string, unknown>
+  if (p.status !== 'payment_ready') return false
+  if (p.is_ready === false) return false
+  return !FIELDS_THAT_TAKE_THE_PAY_STEP_AWAY.some((field) => speaks(p[field]))
+}
+
+/**
+ * The answer of request_purchase with `next_step` after the API's own keys: wait on pending_approval; on payment_ready
+ * the conditional pay step, unless the answer takes it away (leavesAPayStep); nothing otherwise. An idempotent replay
+ * gets the same conditional text — that is what the condition is for. A `next_step` the API wrote itself is kept.
  */
 export function withRequestNextStep(result: unknown): unknown {
   if (result === null || typeof result !== 'object' || Array.isArray(result)) return result
   const r = result as Record<string, unknown>
   if ('next_step' in r) return result
   if (r.status === 'pending_approval') return { ...r, next_step: NEXT_STEP_AWAIT_APPROVAL }
-  if (showsACardToPayWith(r)) return { ...r, next_step: NEXT_STEP_PAY }
+  if (leavesAPayStep(r)) return { ...r, next_step: NEXT_STEP_PAY_IF_NOT_PAID }
   return result
 }
 
 /**
  * The answer of await_purchase_approval with `next_step` after the API's own keys — every key the API wrote,
- * `reason` among them, is kept as written. still_waiting: call again now, whatever its reason. approved: fill the
- * form and pay, only when the purchase in the answer shows a card to pay with. Nothing on any other outcome.
+ * `reason` among them, is kept as written. still_waiting: call again now, whatever its reason. approved: the
+ * conditional pay step, only when the purchase in the answer leaves one (leavesAPayStep). Nothing on any other outcome.
  */
 export function withAwaitNextStep<T extends { outcome: string; purchase?: unknown }>(result: T): T | (T & { next_step: string }) {
   if ('next_step' in result) return result
   if (result.outcome === 'still_waiting') return { ...result, next_step: NEXT_STEP_STILL_WAITING }
-  if (result.outcome === 'approved' && showsACardToPayWith(result.purchase)) return { ...result, next_step: NEXT_STEP_PAY }
+  if (result.outcome === 'approved' && leavesAPayStep(result.purchase)) {
+    return { ...result, next_step: NEXT_STEP_PAY_IF_NOT_PAID }
+  }
   return result
 }
 
@@ -463,7 +505,8 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
         // The long wait only where progress reaches a client that listens for it; otherwise the short one, under the
         // shortest timeout on the path. Neither number is a preference: see SHORT_WAIT_MS and LONG_WAIT_MS.
         const windowMs = !hosted && ctx?.hasProgressToken === true ? LONG_WAIT_MS : SHORT_WAIT_MS
-        const endsBy = Date.now() + windowMs
+        // A monotonic clock: the wall clock can be set back or forward while the wait runs.
+        const endsBy = performance.now() + windowMs
         const perCallMs = perCallLimitOf(client)
         const answer = (result: { outcome: string; reason?: string; purchase?: unknown }) =>
           markServedWithoutPerson(
@@ -475,20 +518,20 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
 
         try {
           for (;;) {
-            const startedAt = Date.now()
+            const startedAt = performance.now()
             const result = await client.awaitPurchaseApproval(id.value, who.person)
             if (result.outcome !== 'still_waiting') return answer(result)
             await ctx?.reportProgress('waiting for the account holder to answer')
 
             // The pace is OURS, not the far side's — see MIN_POLL_INTERVAL_MS above.
-            const elapsed = Date.now() - startedAt
+            const elapsed = performance.now() - startedAt
             if (elapsed < MIN_POLL_INTERVAL_MS) {
               await new Promise((r) => setTimeout(r, MIN_POLL_INTERVAL_MS - elapsed))
             }
             // Before the next call: one that could still be running when the window ends is not begun. Not a
             // failure — nobody has answered yet, and saying so, callable again, keeps this honest when the
             // host gives us less time than the person takes.
-            if (Date.now() + perCallMs > endsBy) return answer(result)
+            if (performance.now() + perCallMs > endsBy) return answer(result)
           }
         } catch (err) {
           return errorResult(err, 'await_approval_failed')
