@@ -439,13 +439,14 @@ export class ShataleClient {
   async awaitPurchaseApproval(
     id: string,
     publisherUserId?: string,
-  ): Promise<{ outcome: string; reason?: string; purchase?: unknown }> {
+  ): Promise<{ outcome: string; reason?: string; purchase?: unknown; approved_at?: unknown }> {
+    // approved_at (SHAT-9162): with reason approved_getting_card only, when the person approved; may be absent.
     return this.request(
       'GET',
       `/v1/purchases/${encodeURIComponent(id)}/await-approval${personQuery(publisherUserId)}`,
       undefined,
       'caller-id',
-    ) as Promise<{ outcome: string; reason?: string; purchase?: unknown }>
+    ) as Promise<{ outcome: string; reason?: string; purchase?: unknown; approved_at?: unknown }>
   }
 
   // ⚠️ THE PERSON GOES IN THE QUERY AND IN THE BODY, THE SAME STRING. The API reads the body field

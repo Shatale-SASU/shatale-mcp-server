@@ -180,7 +180,7 @@ export const NEXT_STEP_CARD_BEING_PREPARED =
   'The person approved. Shatale is getting the card ready; this takes seconds. Call await_purchase_approval again ' +
   "now. Don't ask the person anything."
 
-/** The same, once this server has seen the card being prepared for CARD_TAKES_LONGER_MS or more. Byte for byte. */
+/** The same, once the card has been prepared for CARD_TAKES_LONGER_MS or more (trackCardWait). Byte for byte. */
 export const NEXT_STEP_CARD_TAKES_LONGER =
   'The person approved, but the card is taking longer than usual. Keep calling await_purchase_approval; ' +
   "don't ask the person to approve again."
@@ -248,17 +248,33 @@ export function withWaitCounted<T extends { outcome: string; reason?: unknown; p
 }
 
 /**
- * SHAT-9099. How long THIS SERVER PROCESS has seen the card of a purchase being prepared: from the first
- * approved_getting_card it received for that purchase id to `nowMs`. The API's answer carries no time of the person's
- * approval (the purchase row is not touched by it), so this is the only honest measure there is — and it is a LOWER
- * bound: another process, or a restart, starts its own count. An entry goes when the purchase answers anything else.
+ * SHAT-9099, SHAT-9162. How long the card of a purchase has been prepared, as of `nowMs`.
+ *
+ * FROM THE PERSON'S YES WHEN THE API SAYS IT. Since SHAT-9162 the API's still_waiting with reason
+ * approved_getting_card carries `approved_at`: when the person approved, in UTC, read from the approved question's
+ * row. When it is a time and not later than `nowMs`, the wait is `nowMs` minus it — so a restart, a second process,
+ * or an agent that comes back a minute after the yes no longer counts the card from zero.
+ *
+ * OTHERWISE, WHAT THIS SERVER PROCESS HAS SEEN: from the first approved_getting_card it received for that purchase id
+ * to `nowMs` — a LOWER bound, since another process or a restart starts its own count. That is the measure when the
+ * API leaves `approved_at` out (an API before SHAT-9162, or a moment it could not read: the reason still stands), when
+ * it is not a time, and when it is later than `nowMs` (this server's clock behind the API's is not a wait of less than
+ * nothing). The first sighting is kept in every case, so the fallback never starts late. An entry goes when the
+ * purchase answers anything else.
  */
 const cardFirstSeenAt = new Map<string, number>()
 const MAX_CARD_WAITS_TRACKED = 1024
 
+/** The moment of the person's yes the API wrote (`approved_at`), in ms, or undefined when it is absent or not a time. */
+function approvedAtMsOf(result: { approved_at?: unknown }): number | undefined {
+  const at = result.approved_at
+  const ms = typeof at === 'string' ? Date.parse(at) : Number.NaN
+  return Number.isFinite(ms) ? ms : undefined
+}
+
 export function trackCardWait(
   purchaseId: string,
-  result: { outcome: string; reason?: unknown; purchase?: unknown },
+  result: { outcome: string; reason?: unknown; purchase?: unknown; approved_at?: unknown },
   nowMs: number,
 ): number | undefined {
   if (stillWaitingKindOf(result) !== 'card') {
@@ -275,6 +291,8 @@ export function trackCardWait(
     first = nowMs
     cardFirstSeenAt.set(purchaseId, first)
   }
+  const approvedMs = approvedAtMsOf(result)
+  if (approvedMs !== undefined && approvedMs <= nowMs) return nowMs - approvedMs
   return nowMs - first
 }
 
