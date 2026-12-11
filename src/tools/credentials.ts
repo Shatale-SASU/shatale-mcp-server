@@ -133,7 +133,7 @@ export function createCredentialTools(client: ShataleClient, options: { hosted?:
   // The gate must remove the HANDLER too, not just the listing: the CallTool
   // dispatch looks up handlers only, so a merely-unlisted tool would still be
   // callable by name and 404 against the missing backend. Absent handler →
-  // "Unknown tool", consistent with it not being advertised. (Odin review.)
+  // "Unknown tool", consistent with it not being advertised. (review.)
   const mod: ToolModule = {
     tools,
     handlers: {

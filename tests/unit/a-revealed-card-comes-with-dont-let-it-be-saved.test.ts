@@ -13,7 +13,7 @@ import { ShataleClient } from '../../src/client.js'
  * (buildHostedRoster, the roster the hosted server serves).
  *
  * THE LITERAL IS THE PIN. It is typed here, not imported: a test comparing a constant with itself proves nothing about
- * the words. Voland's words, 11.12.2026 (second wording: «a payment service», not «a wallet»), byte for byte.
+ * the words. Product copy, 11.12.2026 (second wording: «a payment service», not «a wallet»), byte for byte.
  */
 const DONT_LET_IT_BE_SAVED =
   'Before you pay, untick any option to save the card or your details with the shop or a payment service (for ' +

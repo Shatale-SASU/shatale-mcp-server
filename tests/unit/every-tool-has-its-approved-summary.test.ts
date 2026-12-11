@@ -7,7 +7,7 @@ import { MODES } from '../../scripts/lib/serverRoster.mjs'
  * SHAT-8734 — EVERY TOOL CARRIES ITS APPROVED PUBLIC SUMMARY, BYTE FOR BYTE.
  *
  * The descriptions in this package are written for the MODEL and explain mechanics. Listings people
- * read (shatale.com/mcp, client catalogs) need a short public line instead. The lines are Voland's, from
+ * read (shatale.com/mcp, client catalogs) need a short public line instead. The lines are the product copy's, from
  * the SHAT-8734 comments of 21.11.2026 (the set; line 16 replaced by the later approval), and they are
  * served as the MCP tool `title`.
  *

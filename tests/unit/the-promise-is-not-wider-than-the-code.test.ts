@@ -95,7 +95,7 @@ describe('the card promise is not wider than the code', () => {
   })
 })
 
-// SHAT-8370, second hand (Buklya) on #131/#132: a blacklist of window words lost twice — a paraphrase passed
+// SHAT-8370, second hand on #131/#132: a blacklist of window words lost twice — a paraphrase passed
 // (P1-P5) and an innocent neighbouring sentence went red (I1-I3). The open class cannot be held by patterns, so
 // the card text is a WHITELIST: the paragraph that carries the approved sentences must EQUAL the approved
 // paragraph as a whole (whitespace-normalised). Any added sentence — before, after, inside, in any words — goes red.
@@ -144,7 +144,7 @@ async function securityText(): Promise<string> {
   return readFileSync(fileURLToPath(new URL('../../SECURITY.md', import.meta.url)), 'utf8')
 }
 
-// Buklya's pairs. P* are paraphrases that must be refused; I* are innocent sentences that must stay allowed.
+// The second hand's pairs. P* are paraphrases that must be refused; I* are innocent sentences that must stay allowed.
 const P_GUEST = [
   'The details can be charged elsewhere until we close the card.', // P1
   'Leaked details can be spent anywhere for a while after checkout.', // P2

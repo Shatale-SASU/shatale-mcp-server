@@ -4,7 +4,7 @@ import { ShataleClient } from '../../src/client.js'
 
 // SHAT-8390 — THE GATE'S REFUSAL MUST ARRIVE AS A REFUSAL, NOT AS "then retry".
 //
-// 🔴 WHAT WAS MEASURED (second hand, Buklya, on this branch's first head). shatale-api answers the
+// 🔴 WHAT WAS MEASURED (second hand, on this branch's first head). shatale-api answers the
 // page-currency gate with 409 {code: currency_mismatch_*, message, person_message}. The agent received:
 //   {"code":"api_error","message":"API request failed (HTTP 409).",
 //    "suggested_fix":"Check your API key and request parameters, then retry."}

@@ -9,7 +9,7 @@ import { expectedFromSrc, packedFiles, verdict, ROOT_FILES, filesOfPackJson } fr
 /**
  * SHAT-8133 — THE TARBALL CARRIES EXACTLY WHAT src/ BUILDS, PLUS THE ROOT FILES.
  *
- * Measured (Buklya, 21.11.2026, HEAD a916b4b): with `files: ["dist", …]`, a planted dist/.env,
+ * Measured (second hand, 21.11.2026, HEAD a916b4b): with `files: ["dist", …]`, a planted dist/.env,
  * dist/.env.local, *.test.js and dist/.claude-flow/* all went into `npm pack`; a build over an older
  * tree packed dist/tools/onboarding.js, whose source was removed in 2.0.0. Three things close it, and
  * each has its own case below, run on a COPY of the package in a temp directory so the suite's own

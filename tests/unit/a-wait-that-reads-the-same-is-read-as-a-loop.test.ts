@@ -24,7 +24,7 @@ import type { ToolContext } from '../../src/types.js'
  * BOTH ROADS: the hosted server and stdio build the same tool (createPurchaseTools); each case runs on both, so a
  * change made on one road only is red here.
  *
- * THE LITERALS ARE THE PIN, typed here and not imported (the product's words via Voland, byte for byte).
+ * THE LITERALS ARE THE PIN, typed here and not imported (the product's words, byte for byte).
  */
 
 const PERSON = (n: number) =>

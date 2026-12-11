@@ -16,7 +16,7 @@ describe('409 page_currency_not_convertible reaches the agent by name', () => {
   const BASE = 'https://api.example.test'
 
   // The API's sentence for the person, byte for byte as shatale-api main writes it
-  // (personPageNotConvertible, Voland's words, SHAT-8390 CONVERT 19.11.2026).
+  // (personPageNotConvertible, product copy, SHAT-8390 CONVERT 19.11.2026).
   const PERSON =
     "We couldn't convert the shop's price currency into a safe spending limit, so the card wasn't issued " +
     'and nothing is held.'

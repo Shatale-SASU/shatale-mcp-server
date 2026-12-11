@@ -51,7 +51,7 @@ const REVEALED_CARD_FIELDS = ['pan', 'cvv', 'exp_month', 'exp_year', 'last4'] as
 
 /**
  * 🔴 SHAT-9168 [ДЕНЬГИ] — `next_step` beside the revealed card: untick every offer to keep the card, or do not pay. In
- * the product's words, byte for byte (Voland, 11.12.2026).
+ * the product's words, byte for byte (product copy, 11.12.2026).
  *
  * The agent pays in its OWN browser, and a checkout may offer to keep what it was given — Stripe's «Save my
  * information with Link», a shop's «save this card». A card kept there is our card, outside its purchase:

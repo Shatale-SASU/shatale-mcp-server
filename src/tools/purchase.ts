@@ -185,7 +185,7 @@ export const NEXT_STEP_CARD_TAKES_LONGER =
   'The person approved, but the card is taking longer than usual. Keep calling await_purchase_approval; ' +
   "don't ask the person to approve again."
 
-/** From this long on, a card being prepared is "taking longer than usual" (owner's word via Voland, SHAT-9099). */
+/** From this long on, a card being prepared is "taking longer than usual" (owner's word, SHAT-9099). */
 export const CARD_TAKES_LONGER_MS = 60_000
 
 /** still_waiting reason: the person approved and the card is being prepared (shatale-api, SHAT-9099). */

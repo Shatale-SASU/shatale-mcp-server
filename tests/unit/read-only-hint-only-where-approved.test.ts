@@ -13,7 +13,7 @@ import { MODES } from '../../scripts/lib/serverRoster.mjs'
  * readOnlyHint: true only if the tool changes nothing AND its answer carries no card number, secret,
  * personal data or credentials.
  *
- * The lists below are Voland's classification of 21.11.2026 (SHAT-8729), copied here BY NAME rather
+ * The lists below are the product classification of 21.11.2026 (SHAT-8729), copied here BY NAME rather
  * than read from the sources: a guard that reads the same table the code reads agrees with any edit
  * to it. They are asked of the RUNNING SERVER in every mode, as tests/harness/toolRoster.ts explains.
  *

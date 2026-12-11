@@ -13,7 +13,7 @@ import { createPurchaseTools, forgetCardWaits, trackCardWait, withAwaitNextStep 
  * the wait is counted from it; otherwise the count this process has seen stands, as before.
  *
  * BOTH ROADS: the hosted server and stdio build the same tool (createPurchaseTools); the cases through the tool run
- * on both. THE LITERALS ARE THE PIN, typed here and not imported (the product's words via Voland, byte for byte).
+ * on both. THE LITERALS ARE THE PIN, typed here and not imported (the product's words, byte for byte).
  */
 
 const CARD =
