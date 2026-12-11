@@ -386,6 +386,42 @@ export const SHIPPING_ADDRESS_UNRECOGNISED = {
 } as const
 
 /**
+ * SHAT-9109: THE TWO WAYS `GET /v1/purchases/{id}/checkout-identity` ANSWERS 404, KEPT APART.
+ *
+ * The buyer's email this route returns is a Shatale address made for the purchase's shop, never the
+ * person's own. When the person has blocked that shop in Shatale, the API answers 404
+ * `shop_blocked_by_person` and gives no identity at all. This server does not pass upstream prose
+ * on, so the agent reads only what is written here: without this entry it would be told to check the
+ * id in the path, and could go on to type some other email into the shop's form.
+ *
+ * Route-local for the reason {@link SHIPPING_ADDRESS_404} is: the code means something on this route
+ * only, and adding it to FORWARDED_CODES would forward it from every route. One field by name, matched
+ * against this closed list; the rest of the body is dropped unread.
+ */
+export const CHECKOUT_IDENTITY_404: Record<string, { message: string; suggested_fix: string }> = {
+  shop_blocked_by_person: {
+    message: 'The person has blocked this shop in Shatale.',
+    suggested_fix:
+      'The person has blocked this shop in Shatale, so there is no email to give it. ' +
+      "Stop here and tell the person. Don't use another email.",
+  },
+}
+
+/**
+ * Every other 404 on the checkout-identity route keeps the ordinary caller-id answer, with one sentence
+ * added: an identity that could not be read is no reason to put a different email into the shop's form.
+ */
+export const CHECKOUT_IDENTITY_NOT_FOUND_FIX_SUFFIX = " Don't use another email."
+
+/** The `code` of a 404 on the checkout-identity route, if it is one of {@link CHECKOUT_IDENTITY_404}. */
+export function extractCheckoutIdentityCode(body: unknown): string | undefined {
+  if (typeof body !== 'object' || body === null) return undefined
+  const code = (body as Record<string, unknown>).code
+  if (typeof code !== 'string') return undefined
+  return Object.prototype.hasOwnProperty.call(CHECKOUT_IDENTITY_404, code) ? code : undefined
+}
+
+/**
  * The `code` of a 404 on the shipping-address route, if it is one of the four the API sends there:
  * the generic `not_found` (an id that is not yours, does not exist, or is in the other environment) and
  * the three in {@link SHIPPING_ADDRESS_404} plus `shipping_not_required`. Branching is strictly on this

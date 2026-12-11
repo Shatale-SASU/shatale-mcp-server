@@ -50,8 +50,8 @@ Last updated: 2026-12-05 (row 23 sandbox_create_agent). Before that 2026-10-17 (
 | 14 | `sandbox_create_user` | ✅ | ✅ | ✅ | - | mock-contract, wire-fixtures, ids-never-reach-the-api-unvalidated |
 | 15 | `sandbox_complete_onboarding` | ✅ | - | ✅ | - | mock-contract, happy-path |
 | 16 | `sandbox_approve_purchase` | ✅ | - | ✅ | - | mock-contract, happy-path |
-| 17 | `get_checkout_cardholder` | ✅ | ✅ | ✅ | ✅ | checkout-tools, mock-contract, wire-fixtures, no-tool-result-carries-a-card, ids-never-reach-the-api-unvalidated, the-end-of-a-purchase-reads-the-apis-own-names, one-purchase-walked-through-the-contract, the-checkout-identity-names-the-person |
-| 18 | `get_checkout_customer` | ✅ | ✅ | ✅ | ✅ | checkout-tools, mock-contract, wire-fixtures, no-tool-result-carries-a-card, ids-never-reach-the-api-unvalidated, the-end-of-a-purchase-reads-the-apis-own-names, one-purchase-walked-through-the-contract, the-checkout-identity-names-the-person |
+| 17 | `get_checkout_cardholder` | ✅ | ✅ | ✅ | ✅ | checkout-tools, mock-contract, wire-fixtures, no-tool-result-carries-a-card, ids-never-reach-the-api-unvalidated, the-end-of-a-purchase-reads-the-apis-own-names, one-purchase-walked-through-the-contract, the-checkout-identity-names-the-person, a-blocked-shop-is-said-to-the-agent |
+| 18 | `get_checkout_customer` | ✅ | ✅ | ✅ | ✅ | checkout-tools, mock-contract, wire-fixtures, no-tool-result-carries-a-card, ids-never-reach-the-api-unvalidated, the-end-of-a-purchase-reads-the-apis-own-names, one-purchase-walked-through-the-contract, the-checkout-identity-names-the-person, a-blocked-shop-is-said-to-the-agent |
 | 19 | `get_credential_emails` | ✅ | ✅ | ✅ | ✅ | contract, mock-contract, sandbox-tools, wire-fixtures, ids-never-reach-the-api-unvalidated, no-tool-result-carries-a-card |
 | 20 | `await_purchase_approval` | ✅ | ✅ | - | - | mock-contract, wire-fixtures, ids-never-reach-the-api-unvalidated |
 | 21 | `reveal_card` | ✅ | ✅ | ✅ | ✅ | the-reveal-tool-asks-the-allowlisted-path, wire-fixtures, our-card-is-the-tool-we-issued, ids-never-reach-the-api-unvalidated, no-tool-result-carries-a-card, the-end-of-a-purchase-reads-the-apis-own-names, one-purchase-walked-through-the-contract |
@@ -112,3 +112,4 @@ all. Unit tests under `tests/unit` are not listed here.
 | `the-hermes-profile-cannot-reach-live.test.ts` | 5 | No (no upstream call) |
 | `a-read-only-tool-writes-nothing.test.ts` | 4 | No (mock upstream) |
 | `the-server-says-the-order-on-connect.test.ts` | 6 | No (mock upstream; TLS test certificate, stand-in API) |
+| `a-blocked-shop-is-said-to-the-agent.test.ts` | 6 | No (scripted upstream) |
