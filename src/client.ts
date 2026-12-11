@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { PurchaseInput, CredentialInput, SandboxAuthInput } from './types.js'
 import { VERSION as CLIENT_VERSION } from './version.js'
-import { mapHttpError, extractRequestId, extractForwardedCode, extractPersonMessage, forwardedRefusal, extractShippingAddressCode, extractOpenUrlAction, SHIPPING_ADDRESS_404, SHIPPING_NOT_REQUIRED, SHIPPING_ADDRESS_UNRECOGNISED, ShataleApiError, BUILT_IN_MCC_NOTE, type RequestAddressing, type KeyKind } from './errors.js'
+import { mapHttpError, extractRequestId, extractForwardedCode, extractPersonMessage, forwardedRefusal, extractShippingAddressCode, extractOpenUrlAction, extractCheckoutIdentityCode, SHIPPING_ADDRESS_404, CHECKOUT_IDENTITY_404, CHECKOUT_IDENTITY_NOT_FOUND_FIX_SUFFIX, SHIPPING_NOT_REQUIRED, SHIPPING_ADDRESS_UNRECOGNISED, ShataleApiError, BUILT_IN_MCC_NOTE, type RequestAddressing, type KeyKind } from './errors.js'
 import { redactPurchaseCard } from './redact.js'
 import { forLog } from './log-value.js'
 import { personQuery } from './person-scope.js'
@@ -217,9 +217,13 @@ export class ShataleClient {
     path: string,
     body?: unknown,
     addressing: RequestAddressing = 'unknown',
-    // SHAT-6291: set only by the shipping-address read, whose 404 has three meanings (errors.ts).
-    shippingAddress404 = false,
+    // A route whose 404 has more than one meaning, read from the body's `code` against a closed list
+    // in errors.ts. SHAT-6291: the shipping-address read. SHAT-9109: the checkout-identity read. One
+    // named value rather than a boolean per route, so two adjacent flags cannot be swapped.
+    route404?: 'shipping-address' | 'checkout-identity',
   ): Promise<unknown> {
+    const shippingAddress404 = route404 === 'shipping-address'
+    const checkoutIdentity404 = route404 === 'checkout-identity'
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     }
@@ -304,6 +308,7 @@ export class ShataleClient {
         let personMessage: string | undefined
         let shippingCode: string | undefined
         let shippingAction: { type: 'open_url'; url: string } | undefined
+        let identityCode: string | undefined
         try {
           const body = await res.json()
           requestId = extractRequestId(body)
@@ -315,12 +320,14 @@ export class ShataleClient {
             shippingCode = extractShippingAddressCode(body)
             shippingAction = extractOpenUrlAction(body)
           }
+          if (checkoutIdentity404 && res.status === 404) identityCode = extractCheckoutIdentityCode(body)
         } catch {
           requestId = undefined
           forwarded = undefined
           personMessage = undefined
           shippingCode = undefined
           shippingAction = undefined
+          identityCode = undefined
         }
         // SHAT-6291: EVERY 404 on the shipping-address route carries a `code`; branch on it alone.
         // `not_found` is the generic refusal and falls through to the ordinary 404 mapping below.
@@ -339,6 +346,15 @@ export class ShataleClient {
             ...(shippingCode === 'shipping_address_missing' && shippingAction ? { next_action: shippingAction } : {}),
           })
         }
+        // SHAT-9109: the person blocked the purchase's shop. Said in this server's own words: the API's
+        // prose is not passed on.
+        if (checkoutIdentity404 && res.status === 404 && identityCode) {
+          throw new ShataleApiError({
+            code: identityCode,
+            ...CHECKOUT_IDENTITY_404[identityCode],
+            ...(requestId ? { request_id: requestId } : {}),
+          })
+        }
         // Согласованный отказ доносится ДОСЛОВНО и НЕ попадает в наш конверт. Иначе именованное
         // предупреждение «не повторяй на живом ключе» становится «проверь id в пути» — то есть
         // указанием смотреть ровно не туда.
@@ -346,7 +362,14 @@ export class ShataleClient {
           const named = forwardedRefusal(forwarded, requestId, personMessage, this.keyKind())
           if (named) throw named
         }
-        throw mapHttpError(res.status, method, path, requestId, { addressing, keyKind: this.keyKind() })
+        const mapped = mapHttpError(res.status, method, path, requestId, { addressing, keyKind: this.keyKind() })
+        // SHAT-9109: any other 404 on the checkout-identity route is the ordinary caller-id answer, plus
+        // one sentence: an identity that could not be read is no reason to type another email.
+        if (checkoutIdentity404 && res.status === 404) {
+          const e = mapped.toStructured()
+          throw new ShataleApiError({ ...e, suggested_fix: e.suggested_fix + CHECKOUT_IDENTITY_NOT_FOUND_FIX_SUFFIX })
+        }
+        throw mapped
       }
 
       // /!\ THE PCI SCRUB IS APPLIED HERE, ON EVERY RESPONSE, AND THAT IS THE WHOLE CHANGE.
@@ -609,6 +632,8 @@ export class ShataleClient {
         (publisherUserId === undefined ? '' : `?publisher_user_id=${encodeURIComponent(publisherUserId)}`),
       undefined,
       'caller-id',
+      // SHAT-9109: a 404 here can mean the person blocked the purchase's shop (errors.ts).
+      'checkout-identity',
     )
   }
 
@@ -623,7 +648,7 @@ export class ShataleClient {
         (publisherUserId === undefined ? '' : `?publisher_user_id=${encodeURIComponent(publisherUserId)}`),
       undefined,
       'caller-id',
-      true,
+      'shipping-address',
     )
   }
 

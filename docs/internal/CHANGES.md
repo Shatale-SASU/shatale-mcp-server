@@ -5,6 +5,11 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A shop the person blocked is said to the agent.** When `GET /v1/purchases/{id}/checkout-identity` answers 404
+  `shop_blocked_by_person`, `get_checkout_customer` and `get_checkout_cardholder` answer with that code and: "The
+  person has blocked this shop in Shatale, so there is no email to give it. Stop here and tell the person. Don't use
+  another email." Any other 404 on that route keeps the usual answer about the id, with "Don't use another email."
+  added. The code is read on this route only; the shared error-code contract lists it.
 - **`await_purchase_approval` answers before a 60-second timeout cuts it.** Each call to the API can take up to
   the client's 30-second bound, and the wait used to check its 50-second budget only after an answer: with
   answers at ~25 s a third call began at ~49 s and the tool answered at ~73 s, after the client or a load
