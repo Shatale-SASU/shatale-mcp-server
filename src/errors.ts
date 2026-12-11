@@ -165,7 +165,7 @@ const FORWARDED_CODES: Record<string, { message: string; suggested_fix: string }
   // SHAT-8325 (409 on POST /v1/purchases). Money was taken from the person's card for an earlier
   // purchase that did not go through and is not resolved yet, so the API charges nothing new to that
   // card. Without this entry the agent saw the generic 409 envelope, which ends in «then retry» —
-  // the exact repeat this refusal exists to stop. Words: Voland, SHAT-8325 comment 31901. They do NOT
+  // the exact repeat this refusal exists to stop. Words: product copy, SHAT-8325 comment 31901. They do NOT
   // mention «another card»: that is an invitation to try again by another path, beside a sentence
   // that forbids suggesting a retry.
   unresolved_payment_on_a_failed_purchase: {
@@ -225,7 +225,7 @@ const FORWARDED_CODES: Record<string, { message: string; suggested_fix: string }
   // not end by itself, and not a read failure (that one is not forwarded and keeps the generic envelope).
   // Without this entry the refusal reached the agent as the generic envelope, whose advice ends in «then
   // retry» — and a retry here never succeeds. The agent cannot give itself a policy, so the advice is to
-  // tell the person. Words: Voland, 02.12.2026, written for the agent; the API's own suggestedFix for the
+  // tell the person. Words: product copy, 02.12.2026, written for the agent; the API's own suggestedFix for the
   // same code speaks to the publisher reading JSON and is deliberately different. EDIT BOTH.
   policy_archived: {
     message: "This agent's spending policy has been archived, so it can't make purchases.",
@@ -253,7 +253,7 @@ const CODES_WITH_A_PERSON_MESSAGE = new Set([
   'page_currency_not_convertible',
 ])
 
-/** The longest person_message carried. Voland's longest sentence set is ~290 characters; this is room, not a target. */
+/** The longest person_message carried. The product copy's longest sentence set is ~290 characters; this is room, not a target. */
 const PERSON_MESSAGE_MAX = 600
 
 /**
@@ -265,7 +265,7 @@ const PERSON_MESSAGE_MAX = 600
  *     was promised to be one line is two, wherever it is shown or logged;
  *   - U+202A-U+202E and U+2066-U+2069 — the bidi overrides. U+202E (RLO) reverses what a display shows,
  *     so a sentence can READ as the opposite of its bytes to the person it was written for.
- * Today the only sender is our own API and the words are Voland's constants, so nothing was exploited.
+ * Today the only sender is our own API and the words are product-copy constants, so nothing was exploited.
  * The rule is tightened anyway, because the claim this field rests on is "one plain line a display can
  * show as written", and a check that does not test that claim is not evidence for it.
  *

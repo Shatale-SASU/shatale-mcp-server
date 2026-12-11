@@ -50,7 +50,7 @@ describe('the card we issued reaches the agent; the customer\'s never does', () 
     expect(out.card.exp_year).toBe('27')
   })
 
-  // ⚠️ THE NEGATIVE CONTROL ALBUS REQUIRED, AND THE REASON THE ALLOWLIST IS BY PATH. A
+  // ⚠️ THE NEGATIVE CONTROL THE REVIEW REQUIRED, AND THE REASON THE ALLOWLIST IS BY PATH. A
   // customer-shaped card arriving on a path that is not on the list stays scrubbed — including on
   // shapes nobody has seen yet, because the default is refusal.
   it('a customer card on any other path is still stripped', () => {

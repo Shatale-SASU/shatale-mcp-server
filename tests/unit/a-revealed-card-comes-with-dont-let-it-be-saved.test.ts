@@ -1,0 +1,77 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { createRevealTools } from '../../src/tools/reveal.js'
+import { buildHostedRoster } from '../../src/hosted/roster.js'
+import { ShataleClient } from '../../src/client.js'
+
+/**
+ * SHAT-9168 [ДЕНЬГИ] — the answer that hands the agent our card also tells it not to let the card be saved.
+ *
+ * The agent pays in its own browser. A checkout can offer to keep what it was given: Stripe's «Save my information
+ * with Link», a shop's «save this card». A card kept there is our card outside its purchase. The concierge
+ * guards this in its own browser code; an agent on this server has nothing but the sentence below, so the sentence
+ * comes with the card, on both roads: stdio (createRevealTools as src/index.ts registers it) and hosted
+ * (buildHostedRoster, the roster the hosted server serves).
+ *
+ * THE LITERAL IS THE PIN. It is typed here, not imported: a test comparing a constant with itself proves nothing about
+ * the words. Product copy, 11.12.2026 (second wording: «a payment service», not «a wallet»), byte for byte.
+ */
+const DONT_LET_IT_BE_SAVED =
+  'Before you pay, untick any option to save the card or your details with the shop or a payment service (for ' +
+  'example "Save my information with Link"). If you can\'t untick it, don\'t pay: tell the person what stopped you.'
+
+const BASE = 'https://api.example.test'
+const CARD = { pan: '4000056655665556', cvv: '123', exp_month: '12', exp_year: '2030', last4: '5556' }
+
+function upstreamAnswersTheCard() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify(CARD), { status: 200, headers: { 'Content-Type': 'application/json' } })),
+  )
+}
+
+const roads = [
+  {
+    road: 'stdio',
+    reveal: (client: ShataleClient) =>
+      createRevealTools(client).handlers.reveal_card({ purchase_id: 'pur_9168', publisher_user_id: 'usr_9168' }),
+  },
+  {
+    road: 'hosted',
+    reveal: (client: ShataleClient) => buildHostedRoster(client).handlers.reveal_card({ purchase_id: 'pur_9168' }),
+  },
+]
+
+describe('SHAT-9168: a revealed card comes with «don\'t let it be saved»', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  for (const { road, reveal } of roads) {
+    it(`${road}: next_step beside the card is the sentence, byte for byte, and the card's fields are unchanged`, async () => {
+      upstreamAnswersTheCard()
+      const res = await reveal(new ShataleClient(BASE, 'sk_live_abc'))
+      expect(res.isError, String(res.content[0].text)).toBeFalsy()
+      const body = JSON.parse(String(res.content[0].text)) as Record<string, unknown>
+      expect(
+        body.next_step,
+        `🔴 the ${road} reveal hands the card without the sentence — an agent paying in its own browser is not told to ` +
+          'untick «Save my information with Link», and our card can be kept by the shop or a payment service',
+      ).toBe(DONT_LET_IT_BE_SAVED)
+      const { next_step: _sentence, ...card } = body
+      expect(card).toEqual(CARD)
+    })
+  }
+
+  it('a refused reveal carries no sentence: there is no card to pay with', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })),
+    )
+    const res = await createRevealTools(new ShataleClient(BASE, 'sk_live_abc')).handlers.reveal_card({
+      purchase_id: 'pur_9168',
+      publisher_user_id: 'usr_9168',
+    })
+    expect(String(res.content[0].text)).toContain('card_credentials_unavailable')
+    expect(String(res.content[0].text)).not.toContain('untick')
+  })
+})

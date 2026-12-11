@@ -5,6 +5,13 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **The card is "taking longer than usual" counted from the person's yes.** With reason `approved_getting_card`,
+  the API's `still_waiting` now carries `approved_at` (when the person approved, ISO 8601 UTC). The 60 seconds after
+  which `next_step` says "The person approved, but the card is taking longer than usual. …" are counted from it, so a
+  restart of this server, a second server process, or an agent that comes back a minute after the approval no longer
+  counts from zero. When `approved_at` is absent (an API that does not write it yet, or a moment it could not read),
+  is not a time, or is later than this server's clock, the count is the one this server has seen, as before.
+  `approved_at` reaches the agent as the API wrote it. No words, field names or error codes change.
 - **`await_purchase_approval` no longer answers `still_waiting` in the same bytes every time.** An agent host that
   marks a third identical tool result in a row as a loop (Hermes v1.0.0) told the agent to stop waiting, over our
   `next_step`. A `still_waiting` answer now carries `checked_at` (when this server got the API's answer, ISO 8601

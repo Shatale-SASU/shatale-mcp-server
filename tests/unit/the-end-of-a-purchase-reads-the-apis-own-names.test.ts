@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { ShataleClient } from '../../src/client.js'
-import { createRevealTools } from '../../src/tools/reveal.js'
+import { createRevealTools, NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED } from '../../src/tools/reveal.js'
 import { createCheckoutTools } from '../../src/tools/checkout.js'
 import { redactPurchaseCard, pathReturnsOurCard } from '../../src/redact.js'
 import {
@@ -51,14 +51,16 @@ afterEach(() => {
 describe('reveal_card reads the card in the API\'s own names', () => {
   // POSITIVE CONTROL for everything below: the right shape passes, unchanged, all five fields.
   // Without it, every "refused" further down would also be what a tool that refuses EVERYTHING says.
-  it('the five fields the API sends arrive intact, and nothing else is added', async () => {
+  // SHAT-9168: the one key beside them is next_step, the «don't let it be saved» sentence (pinned byte for byte in
+  // a-revealed-card-comes-with-dont-let-it-be-saved.test.ts). Nothing else is added.
+  it('the five fields the API sends arrive intact, and nothing but next_step is added', async () => {
     answerWith(cardCredentials())
     const res = await createRevealTools(new ShataleClient(BASE, 'sk_sandbox_abc')).handlers.reveal_card({
       purchase_id: PURCHASE,
       publisher_user_id: PERSON,
     })
     expect(res.isError, `the right shape was refused: ${textOf(res)}`).toBeFalsy()
-    expect(JSON.parse(textOf(res))).toEqual(API_CARD_CREDENTIALS)
+    expect(JSON.parse(textOf(res))).toEqual({ ...API_CARD_CREDENTIALS, next_step: NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED })
   })
 
   for (const field of Object.keys(API_CARD_CREDENTIALS)) {
@@ -171,7 +173,7 @@ describe('reveal_card reads the card in the API\'s own names', () => {
       publisher_user_id: PERSON,
     })
     expect(res.isError, textOf(res)).toBeFalsy()
-    expect(JSON.parse(textOf(res))).toEqual(API_CARD_CREDENTIALS)
+    expect(JSON.parse(textOf(res))).toEqual({ ...API_CARD_CREDENTIALS, next_step: NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED })
     expect((res as { _meta?: unknown })._meta).toBeUndefined()
     expect(written.join('')).not.toContain('DEPRECATED')
   })

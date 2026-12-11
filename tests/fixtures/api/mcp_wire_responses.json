@@ -724,6 +724,45 @@
               "updated_at": "string"
             }
           }
+        },
+        {
+          "variant": "approved_getting_card",
+          "source": "handler: AwaitApproval with a zero budget on a pending purchase whose question the person approved: reason approved_getting_card and approved_at, the moment of the yes (SHAT-9162)",
+          "status": 200,
+          "shape": {
+            "approved_at": "string",
+            "outcome": "string",
+            "purchase": {
+              "category": "string",
+              "created_at": "string",
+              "delegation_id": "null",
+              "is_ready": "boolean",
+              "pending_approval_id": "string",
+              "purchase_id": "string",
+              "status": "string",
+              "updated_at": "string"
+            },
+            "reason": "string"
+          }
+        },
+        {
+          "variant": "approved_getting_card_moment_unread",
+          "source": "handler: the same, the moment of the yes could not be read: the reason without approved_at (SHAT-9162)",
+          "status": 200,
+          "shape": {
+            "outcome": "string",
+            "purchase": {
+              "category": "string",
+              "created_at": "string",
+              "delegation_id": "null",
+              "is_ready": "boolean",
+              "pending_approval_id": "string",
+              "purchase_id": "string",
+              "status": "string",
+              "updated_at": "string"
+            },
+            "reason": "string"
+          }
         }
       ]
     },

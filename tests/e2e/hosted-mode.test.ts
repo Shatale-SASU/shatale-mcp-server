@@ -9,6 +9,7 @@ import {
   type HostedProcess, type HttpsAnswer, type TestCert,
 } from '../harness/hostedServer'
 import { CARD, SPELLINGS, carriesTheCard } from '../harness/panSpellings'
+import { NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED } from '../../src/tools/reveal.js'
 
 /**
  * THE HOSTED SERVER, as a real process over real TLS.
@@ -170,6 +171,8 @@ describe('hosted mode: no card number is remembered across people', () => {
         : { status: 200, body: { purchase_id: 'pur_two', status: 'pending', note: `ref ${CARD}` } }
     const revealed = await call('sp_at_person_one', toolCall('reveal_card', { purchase_id: 'pur_one' }))
     expect(rpcResult(revealed).result.content[0].text).toContain(CARD)
+    // SHAT-9168: the hosted road hands the card with the «don't let it be saved» sentence beside it.
+    expect(JSON.parse(rpcResult(revealed).result.content[0].text).next_step).toBe(NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED)
     // The stdio server would replace the number here (it remembers what it revealed); the hosted one holds
     // nothing between requests, so the second person's answer is the API's, unchanged.
     const other = await call('sp_at_person_two', toolCall('get_purchase_status', { purchase_id: 'pur_two' }))
