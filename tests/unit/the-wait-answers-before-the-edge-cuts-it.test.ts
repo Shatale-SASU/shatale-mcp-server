@@ -1,6 +1,6 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { ShataleClient } from '../../src/client.js'
-import { createPurchaseTools, NEXT_STEP_STILL_WAITING } from '../../src/tools/purchase.js'
+import { createPurchaseTools, forgetCardWaits, NEXT_STEP_CARD_BEING_PREPARED } from '../../src/tools/purchase.js'
 import type { ToolContext } from '../../src/types.js'
 
 /**
@@ -61,6 +61,7 @@ const latestPossibleEnd = (calls: Call[], bound = BOUND) => Math.max(...calls.ma
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 0 })
+  forgetCardWaits()
 })
 
 afterEach(() => {
@@ -150,7 +151,8 @@ describe('SHAT-9094: the wait answers inside the shortest timeout on its path', 
       outcome: 'still_waiting',
       reason: 'approved_getting_card',
       purchase: { status: 'pending_approval' },
-      next_step: NEXT_STEP_STILL_WAITING,
+      checked_at: '1970-01-01T00:00:49.000Z',
+      next_step: NEXT_STEP_CARD_BEING_PREPARED,
     })
   })
 })

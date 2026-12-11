@@ -47,6 +47,10 @@ const NEXT_AWAIT =
 const NEXT_PAY =
   "If you haven't submitted payment for this purchase yet: fill the shop's form with get_checkout_customer and get_checkout_cardholder, check the total, then reveal_card and pay once. If you have submitted it, or aren't sure, do not pay again: check the shop's page and call get_purchase_status. After you pay, the status can stay payment_ready for hours or days until the shop collects the money; that does not mean the payment failed."
 const NEXT_STILL = "Call await_purchase_approval again now. Don't ask the person to write to you."
+const NEXT_PERSON = (n: number) =>
+  `Still waiting for the person's answer (${n} s so far). Call await_purchase_approval again now; they answer in Shatale.`
+const NEXT_CARD =
+  "The person approved. Shatale is getting the card ready; this takes seconds. Call await_purchase_approval again now. Don't ask the person anything."
 const PROCEDURE = [
   '1. Start the purchase with `request_purchase`: the shop, the amount and currency, and what it is for.',
   "2. If it needs approval, call `await_purchase_approval` and keep calling it until the answer changes. The person approves or declines in Shatale; you cannot do it for them, and they don't need to write to you.",
@@ -205,10 +209,23 @@ describe('next_step on request_purchase', () => {
 })
 
 describe('next_step on await_purchase_approval', () => {
-  test('still_waiting: call again now — whatever its reason', () => {
-    for (const reason of [undefined, 'approved_getting_card', 'something_new']) {
-      const sent = { outcome: 'still_waiting', ...(reason ? { reason } : {}), purchase: { status: 'pending_approval' } }
-      expect(withAwaitNextStep(sent), String(reason)).toEqual({ ...sent, next_step: NEXT_STILL })
+  test('still_waiting: call again now — said for its kind (SHAT-9099)', () => {
+    // Nobody has answered, and no count to say: the plain text.
+    const open = { outcome: 'still_waiting', purchase: { status: 'pending_approval' } }
+    expect(withAwaitNextStep(open)).toEqual({ ...open, next_step: NEXT_STILL })
+    // Nobody has answered, with a count: the person's wait, with its seconds.
+    const counted = { ...open, waited_seconds: 42 }
+    expect(withAwaitNextStep(counted)).toEqual({ ...counted, next_step: NEXT_PERSON(42) })
+    // The person approved: the card, in seconds.
+    const card = { outcome: 'still_waiting', reason: 'approved_getting_card', purchase: { status: 'pending_approval' } }
+    expect(withAwaitNextStep(card)).toEqual({ ...card, next_step: NEXT_CARD })
+    // Anything else: no time said, even when a count is beside it.
+    for (const sent of [
+      { outcome: 'still_waiting', reason: 'something_new', purchase: { status: 'pending_approval' }, waited_seconds: 42 },
+      { outcome: 'still_waiting', purchase: { status: 'onboarding_required' }, waited_seconds: 42 },
+      { outcome: 'still_waiting', purchase: { status: 'blocked' }, waited_seconds: 42 },
+    ]) {
+      expect(withAwaitNextStep(sent), JSON.stringify(sent)).toEqual({ ...sent, next_step: NEXT_STILL })
     }
   })
 
@@ -264,7 +281,9 @@ describe('next_step on await_purchase_approval', () => {
       purchase_id: 'pur_9099',
       publisher_user_id: 'u_9099',
     })
-    expect(JSON.parse(res.content[0].text)).toEqual({ ...sent, next_step: NEXT_STILL })
+    const got = JSON.parse(res.content[0].text)
+    expect(got).toEqual({ ...sent, checked_at: got.checked_at, next_step: NEXT_CARD })
+    expect(Number.isFinite(Date.parse(got.checked_at))).toBe(true)
   })
 })
 
