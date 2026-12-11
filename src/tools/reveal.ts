@@ -60,8 +60,8 @@ const REVEALED_CARD_FIELDS = ['pan', 'cvv', 'exp_month', 'exp_year', 'last4'] as
  * build this answer in this one handler). The card's own five fields are unchanged; this key is beside them.
  */
 export const NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED =
-  'Before you pay, untick any option to save the card or your details with the shop or a wallet (for example ' +
-  '"Save my information with Link"). If you can\'t untick it, don\'t pay: tell the person what stopped you.'
+  'Before you pay, untick any option to save the card or your details with the shop or a payment service (for ' +
+  'example "Save my information with Link"). If you can\'t untick it, don\'t pay: tell the person what stopped you.'
 
 // ⚠️ THE PERSON IS REQUIRED (SHAT-8736). The transition SHAT-3023 / SHAT-4051 opened — absent person
 // served unscoped, with a deprecation in `_meta` and on stderr — is closed. shatale-api already refuses

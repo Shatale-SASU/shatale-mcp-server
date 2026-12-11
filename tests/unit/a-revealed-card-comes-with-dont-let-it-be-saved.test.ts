@@ -7,17 +7,17 @@ import { ShataleClient } from '../../src/client.js'
  * SHAT-9168 [ДЕНЬГИ] — the answer that hands the agent our card also tells it not to let the card be saved.
  *
  * The agent pays in its own browser. A checkout can offer to keep what it was given: Stripe's «Save my information
- * with Link», a shop's «save this card», a wallet. A card kept there is our card outside its purchase. The concierge
+ * with Link», a shop's «save this card». A card kept there is our card outside its purchase. The concierge
  * guards this in its own browser code; an agent on this server has nothing but the sentence below, so the sentence
  * comes with the card, on both roads: stdio (createRevealTools as src/index.ts registers it) and hosted
  * (buildHostedRoster, the roster the hosted server serves).
  *
  * THE LITERAL IS THE PIN. It is typed here, not imported: a test comparing a constant with itself proves nothing about
- * the words. Voland's words, 11.12.2026, byte for byte.
+ * the words. Voland's words, 11.12.2026 (second wording: «a payment service», not «a wallet»), byte for byte.
  */
 const DONT_LET_IT_BE_SAVED =
-  'Before you pay, untick any option to save the card or your details with the shop or a wallet (for example ' +
-  '"Save my information with Link"). If you can\'t untick it, don\'t pay: tell the person what stopped you.'
+  'Before you pay, untick any option to save the card or your details with the shop or a payment service (for ' +
+  'example "Save my information with Link"). If you can\'t untick it, don\'t pay: tell the person what stopped you.'
 
 const BASE = 'https://api.example.test'
 const CARD = { pan: '4000056655665556', cvv: '123', exp_month: '12', exp_year: '2030', last4: '5556' }
@@ -55,7 +55,7 @@ describe('SHAT-9168: a revealed card comes with «don\'t let it be saved»', () 
       expect(
         body.next_step,
         `🔴 the ${road} reveal hands the card without the sentence — an agent paying in its own browser is not told to ` +
-          'untick «Save my information with Link», and our card can be kept by the shop or a wallet',
+          'untick «Save my information with Link», and our card can be kept by the shop or a payment service',
       ).toBe(DONT_LET_IT_BE_SAVED)
       const { next_step: _sentence, ...card } = body
       expect(card).toEqual(CARD)
