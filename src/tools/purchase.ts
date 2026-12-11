@@ -164,6 +164,126 @@ export const NEXT_STEP_STILL_WAITING =
   "Call await_purchase_approval again now. Don't ask the person to write to you."
 
 /**
+ * SHAT-9099. `next_step` on still_waiting while the PERSON has not answered, in the product's words byte for byte,
+ * with {n} = waited_seconds. Without a count (the answer names no time the purchase was requested)
+ * NEXT_STEP_STILL_WAITING stands.
+ */
+export function nextStepWaitingForThePerson(waitedSeconds: number): string {
+  return (
+    `Still waiting for the person's answer (${waitedSeconds} s so far). ` +
+    'Call await_purchase_approval again now; they answer in Shatale.'
+  )
+}
+
+/** SHAT-9099. still_waiting with reason approved_getting_card: the person said yes, the card is being made. Byte for byte. */
+export const NEXT_STEP_CARD_BEING_PREPARED =
+  'The person approved. Shatale is getting the card ready; this takes seconds. Call await_purchase_approval again ' +
+  "now. Don't ask the person anything."
+
+/** The same, once this server has seen the card being prepared for CARD_TAKES_LONGER_MS or more. Byte for byte. */
+export const NEXT_STEP_CARD_TAKES_LONGER =
+  'The person approved, but the card is taking longer than usual. Keep calling await_purchase_approval; ' +
+  "don't ask the person to approve again."
+
+/** From this long on, a card being prepared is "taking longer than usual" (owner's word via Voland, SHAT-9099). */
+export const CARD_TAKES_LONGER_MS = 60_000
+
+/** still_waiting reason: the person approved and the card is being prepared (shatale-api, SHAT-9099). */
+export const REASON_APPROVED_GETTING_CARD = 'approved_getting_card'
+
+/**
+ * Which wait a still_waiting answer is. The API says still_waiting for more than one thing:
+ *   person — no reason, purchase pending_approval: the question is open and the person has not answered;
+ *   card   — reason approved_getting_card: the person said yes, the card is being made (seconds);
+ *   other  — anything else: a requirement not met yet (created, onboarding_required, kyc_required, …), an email the
+ *            agent has to send (blocked / user_hint_email_required), a reason this release does not know. Nobody is
+ *            being waited for there, so no count of time is said (owner, 11.12: "в остальных случаях не должно быть
+ *            никаких минут").
+ */
+export type StillWaitingKind = 'person' | 'card' | 'other'
+
+function purchaseFieldOf(result: { purchase?: unknown }, key: string): unknown {
+  const p = result.purchase
+  return p !== null && typeof p === 'object' && !Array.isArray(p) ? (p as Record<string, unknown>)[key] : undefined
+}
+
+export function stillWaitingKindOf(result: { outcome: string; reason?: unknown; purchase?: unknown }): StillWaitingKind | undefined {
+  if (result.outcome !== 'still_waiting') return undefined
+  if (result.reason === REASON_APPROVED_GETTING_CARD) return 'card'
+  if (result.reason === undefined && purchaseFieldOf(result, 'status') === 'pending_approval') return 'person'
+  return 'other'
+}
+
+/**
+ * SHAT-9099. ⚠️ A STILL_WAITING THAT READS THE SAME EVERY TIME IS READ AS A LOOP, AND THE AGENT STOPS WAITING.
+ * MEASURED ON HERMES v1.0.0 (Jira SHAT-9099, comment 34515): its guard against repeated tool calls
+ * (agent/tool_guardrails.py, threshold 3) appends "Do not repeat it … proceed with what you have" to the third tool
+ * result in a row that is identical to the ones before, and that line beat our next_step; the agent gave up the
+ * wait after ~2.5 minutes. The API's answer to a purchase nobody has answered yet is the same bytes every time.
+ *
+ * So the answer says what is TRUE AND DIFFERENT at each check, and nothing else:
+ *   checked_at     — on every still_waiting: when this server received the API's answer, ISO 8601 UTC, by this
+ *                    server's clock;
+ *   waited_seconds — on the waits for the person and for the card only (see StillWaitingKind): whole seconds from the
+ *                    purchase's created_at (written by the API) to checked_at. Only when created_at is a time and the
+ *                    difference is not negative (a clock behind the API's is not a wait of less than nothing):
+ *                    otherwise the field is absent, and nothing is put in its place.
+ * Nothing random, no counter of our own. Both roads, hosted and stdio, answer through this. A key the API wrote itself
+ * is kept as written.
+ */
+export function withWaitCounted<T extends { outcome: string; reason?: unknown; purchase?: unknown }>(
+  result: T,
+  checkedAtMs: number,
+): T | (T & { waited_seconds?: number; checked_at: string }) {
+  const kind = stillWaitingKindOf(result)
+  if (kind === undefined) return result
+  const out: Record<string, unknown> = { ...result }
+  const createdAt = purchaseFieldOf(result, 'created_at')
+  const createdMs = typeof createdAt === 'string' ? Date.parse(createdAt) : Number.NaN
+  if (kind !== 'other' && !('waited_seconds' in out) && Number.isFinite(createdMs) && checkedAtMs >= createdMs) {
+    out.waited_seconds = Math.floor((checkedAtMs - createdMs) / 1000)
+  }
+  if (!('checked_at' in out)) out.checked_at = new Date(checkedAtMs).toISOString()
+  return out as T & { waited_seconds?: number; checked_at: string }
+}
+
+/**
+ * SHAT-9099. How long THIS SERVER PROCESS has seen the card of a purchase being prepared: from the first
+ * approved_getting_card it received for that purchase id to `nowMs`. The API's answer carries no time of the person's
+ * approval (the purchase row is not touched by it), so this is the only honest measure there is — and it is a LOWER
+ * bound: another process, or a restart, starts its own count. An entry goes when the purchase answers anything else.
+ */
+const cardFirstSeenAt = new Map<string, number>()
+const MAX_CARD_WAITS_TRACKED = 1024
+
+export function trackCardWait(
+  purchaseId: string,
+  result: { outcome: string; reason?: unknown; purchase?: unknown },
+  nowMs: number,
+): number | undefined {
+  if (stillWaitingKindOf(result) !== 'card') {
+    cardFirstSeenAt.delete(purchaseId)
+    return undefined
+  }
+  let first = cardFirstSeenAt.get(purchaseId)
+  // A clock set back is not a negative wait: the count starts again from now.
+  if (first === undefined || first > nowMs) {
+    if (first === undefined && cardFirstSeenAt.size >= MAX_CARD_WAITS_TRACKED) {
+      const oldest = cardFirstSeenAt.keys().next().value
+      if (oldest !== undefined) cardFirstSeenAt.delete(oldest)
+    }
+    first = nowMs
+    cardFirstSeenAt.set(purchaseId, first)
+  }
+  return nowMs - first
+}
+
+/** Tests only: forget every card wait seen. */
+export function forgetCardWaits(): void {
+  cardFirstSeenAt.clear()
+}
+
+/**
  * The fields of a purchase answer that say money has already moved, or that the card must not be used again. ANY of
  * them speaking — present with a value other than null, false or "" — takes the pay step away. In the API's own
  * names, as its purchase answers write them:
@@ -222,12 +342,27 @@ export function withRequestNextStep(result: unknown): unknown {
 
 /**
  * The answer of await_purchase_approval with `next_step` after the API's own keys — every key the API wrote,
- * `reason` among them, is kept as written. still_waiting: call again now, whatever its reason. approved: the
- * conditional pay step, only when the purchase in the answer leaves one (leavesAPayStep). Nothing on any other outcome.
+ * `reason` among them, is kept as written. still_waiting: call again now, said for its kind (StillWaitingKind): the
+ * person's wait with its count of seconds; the card's in seconds, or as taking longer once `cardWaitMs` (trackCardWait)
+ * reaches CARD_TAKES_LONGER_MS; any other with no time at all. approved: the conditional pay step, only when the
+ * purchase in the answer leaves one (leavesAPayStep). Nothing on any other outcome.
  */
-export function withAwaitNextStep<T extends { outcome: string; purchase?: unknown }>(result: T): T | (T & { next_step: string }) {
+export function withAwaitNextStep<T extends { outcome: string; reason?: unknown; purchase?: unknown }>(
+  result: T,
+  cardWaitMs?: number,
+): T | (T & { next_step: string }) {
   if ('next_step' in result) return result
-  if (result.outcome === 'still_waiting') return { ...result, next_step: NEXT_STEP_STILL_WAITING }
+  const kind = stillWaitingKindOf(result)
+  if (kind === 'card') {
+    const longer = cardWaitMs !== undefined && cardWaitMs >= CARD_TAKES_LONGER_MS
+    return { ...result, next_step: longer ? NEXT_STEP_CARD_TAKES_LONGER : NEXT_STEP_CARD_BEING_PREPARED }
+  }
+  if (kind === 'person') {
+    const n = (result as { waited_seconds?: unknown }).waited_seconds
+    const counted = typeof n === 'number' && Number.isInteger(n) && n >= 0
+    return { ...result, next_step: counted ? nextStepWaitingForThePerson(n) : NEXT_STEP_STILL_WAITING }
+  }
+  if (kind === 'other') return { ...result, next_step: NEXT_STEP_STILL_WAITING }
   if (result.outcome === 'approved' && leavesAPayStep(result.purchase)) {
     return { ...result, next_step: NEXT_STEP_PAY_IF_NOT_PAID }
   }
@@ -508,9 +643,14 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
         // A monotonic clock: the wall clock can be set back or forward while the wait runs.
         const endsBy = performance.now() + windowMs
         const perCallMs = perCallLimitOf(client)
-        const answer = (result: { outcome: string; reason?: string; purchase?: unknown }) =>
+        // Both roads, hosted and stdio, answer through here: the count is not a property of either (SHAT-9099).
+        const answer = (
+          result: { outcome: string; reason?: string; purchase?: unknown },
+          checkedAtMs: number,
+          cardWaitMs: number | undefined,
+        ) =>
           markServedWithoutPerson(
-            jsonResult(withAwaitNextStep(withUnknownOutcomeNamed(result))),
+            jsonResult(withAwaitNextStep(withWaitCounted(withUnknownOutcomeNamed(result), checkedAtMs), cardWaitMs)),
             'await_purchase_approval',
             who.person,
             hosted,
@@ -520,7 +660,11 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
           for (;;) {
             const startedAt = performance.now()
             const result = await client.awaitPurchaseApproval(id.value, who.person)
-            if (result.outcome !== 'still_waiting') return answer(result)
+            // The wall clock, not the monotonic one above: this is compared with the API's created_at and shown.
+            const checkedAtMs = Date.now()
+            // Every answer of the API counts, not only the one the agent gets: the card may be seen earlier in a call.
+            const cardWaitMs = trackCardWait(id.value, result, checkedAtMs)
+            if (result.outcome !== 'still_waiting') return answer(result, checkedAtMs, cardWaitMs)
             await ctx?.reportProgress('waiting for the account holder to answer')
 
             // The pace is OURS, not the far side's — see MIN_POLL_INTERVAL_MS above.
@@ -531,7 +675,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
             // Before the next call: one that could still be running when the window ends is not begun. Not a
             // failure — nobody has answered yet, and saying so, callable again, keeps this honest when the
             // host gives us less time than the person takes.
-            if (performance.now() + perCallMs > endsBy) return answer(result)
+            if (performance.now() + perCallMs > endsBy) return answer(result, checkedAtMs, cardWaitMs)
           }
         } catch (err) {
           return errorResult(err, 'await_approval_failed')

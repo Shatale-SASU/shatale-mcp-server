@@ -5,6 +5,17 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **`await_purchase_approval` no longer answers `still_waiting` in the same bytes every time.** An agent host that
+  marks a third identical tool result in a row as a loop (Hermes v1.0.0) told the agent to stop waiting, over our
+  `next_step`. A `still_waiting` answer now carries `checked_at` (when this server got the API's answer, ISO 8601
+  UTC). While the person has not answered, and while the card of an approved purchase is being prepared, it also
+  carries `waited_seconds` (whole seconds since the purchase's `created_at`), absent when that time is missing or
+  later than the check. `next_step` says which wait it is: "Still waiting for the person's answer ({n} s so far).
+  Call await_purchase_approval again now; they answer in Shatale." with {n} = `waited_seconds`; with reason
+  `approved_getting_card`, "The person approved. Shatale is getting the card ready; this takes seconds. …", and
+  from 60 seconds of it seen by this server, "The person approved, but the card is taking longer than usual. …".
+  Any other `still_waiting` (a requirement not met yet, an email to send, an unknown reason) says no time. Nothing
+  else in the API's answer changes, and no error code changes.
 - **A shop the person blocked is said to the agent.** When `GET /v1/purchases/{id}/checkout-identity` answers 404
   `shop_blocked_by_person`, `get_checkout_customer` and `get_checkout_cardholder` answer with that code and: "The
   person has blocked this shop in Shatale, so there is no email to give it. Stop here and tell the person. Don't use
