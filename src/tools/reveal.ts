@@ -49,6 +49,20 @@ function hasCard(v: unknown): v is Record<string, unknown> {
 // would be SHAT-2259 reopening, not a feature to forward. The refusal names keys only, never a value.
 const REVEALED_CARD_FIELDS = ['pan', 'cvv', 'exp_month', 'exp_year', 'last4'] as const
 
+/**
+ * 🔴 SHAT-9168 [ДЕНЬГИ] — `next_step` beside the revealed card: untick every offer to keep the card, or do not pay. In
+ * the product's words, byte for byte (Voland, 11.12.2026).
+ *
+ * The agent pays in its OWN browser, and a checkout may offer to keep what it was given — Stripe's «Save my
+ * information with Link», a shop's «save this card». A card kept there is our card, outside its purchase:
+ * the next payment needs no reveal and no person's yes. The concierge guards this in its own browser code; an agent
+ * on this server has nothing but this sentence, so it comes with the card, on both roads (stdio and hosted
+ * build this answer in this one handler). The card's own five fields are unchanged; this key is beside them.
+ */
+export const NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED =
+  'Before you pay, untick any option to save the card or your details with the shop or a wallet (for example ' +
+  '"Save my information with Link"). If you can\'t untick it, don\'t pay: tell the person what stopped you.'
+
 // ⚠️ THE PERSON IS REQUIRED (SHAT-8736). The transition SHAT-3023 / SHAT-4051 opened — absent person
 // served unscoped, with a deprecation in `_meta` and on stderr — is closed. shatale-api already refuses
 // an unscoped reveal in production (REVEAL_REQUIRE_PERSON_SCOPE=true), and the reveal journal
@@ -189,7 +203,7 @@ export function createRevealTools(client: ShataleClient, options: { hosted?: boo
                 'shatale-mcp-server, or report it with this message.',
             })
           }
-          return jsonResult(card.fields)
+          return jsonResult({ ...card.fields, next_step: NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED })
         } catch (err) {
           return errorResult(err, 'reveal_card_failed')
         }

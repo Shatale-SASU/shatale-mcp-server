@@ -177,9 +177,15 @@ describe('SHAT-3592 · the package tells strangers only what we do', () => {
     // we hold — the distinction this dictionary exists to protect. Exempting the FILE would have
     // been coarse enough to let a new false claim through, so the exact lines are named: change
     // one and this guard asks again.
+    //
+    // 🔴 AND ONE SENTENCE THAT NAMES A WALLET TO FORBID IT (SHAT-9168, Voland's words byte for byte). reveal_card hands
+    // the card with «untick any option to save the card … with the shop or a wallet»: the wallet is the shop's or a
+    // third party's (Stripe's Link), and the sentence tells the agent NOT to put our card there. It claims no wallet of
+    // ours and no value we hold — the opposite. Named by its exact words for the reason above: reword it and this asks again.
     const measuredAndTrue = [
       'Ensures a minimum balance reserve is maintained before approving',
       'Minimum balance reserve',
+      "'Before you pay, untick any option to save the card or your details with the shop or a wallet (for example '",
     ]
     const bad: string[] = []
     for (const f of files) {

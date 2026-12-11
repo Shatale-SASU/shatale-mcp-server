@@ -25,6 +25,7 @@ import { readFileSync } from 'node:fs'
 import { describe, test, expect, beforeAll, afterAll } from 'vitest'
 import { McpTestClient } from '../harness/mcpClient'
 import { MockUpstream } from '../harness/mockUpstream'
+import { NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED } from '../../src/tools/reveal.js'
 import {
   API_CARD_CREDENTIALS,
   API_CHECKOUT_IDENTITY,
@@ -285,7 +286,7 @@ describe('SHAT-3023: one purchase, walked through the contract (mock upstream)',
     expect(
       JSON.parse(text(revealed)),
       'the card came back changed — scrubbed (the client method is off the allowlisted path) or reshaped',
-    ).toEqual(API_CARD_CREDENTIALS)
+    ).toEqual({ ...API_CARD_CREDENTIALS, next_step: NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED })
 
     // ── and both identity halves arrived, each in its own tool ─────────────────────────────────────
     expect(JSON.parse(text(holder)).billing_identity).toEqual(API_CHECKOUT_IDENTITY.billing_identity)
@@ -320,7 +321,8 @@ describe('SHAT-3023: one purchase, walked through the contract (mock upstream)',
     // absence, not a broken reveal.
     const served = await client.callTool('reveal_card', { purchase_id: 'pur_mock_1', publisher_user_id: 'usr_mock_1' })
     expect(served.isError, text(served)).toBeFalsy()
-    expect(JSON.parse(text(served))).toEqual(API_CARD_CREDENTIALS)
+    // SHAT-9168: the stdio road hands the card with the «don't let it be saved» sentence beside it.
+    expect(JSON.parse(text(served))).toEqual({ ...API_CARD_CREDENTIALS, next_step: NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED })
     const sent = mock.lastRequest('GET', '/v1/purchases/pur_mock_1/card-credentials')
     expect(sent?.query).toEqual({ publisher_user_id: 'usr_mock_1' })
   })
