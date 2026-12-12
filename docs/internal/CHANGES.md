@@ -5,6 +5,15 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A purchase refused because the agent's own card is busy says what to do.** When `request_purchase` is answered
+  `blocked` with `block_reason` `agent_card_busy` (the agent's own card is held by an earlier purchase of the agent
+  that has not finished, or is resting; nothing was held on the person's card), the answer carries `next_step`. With
+  `blocking_purchase_id` it says: "Your own card is busy with your earlier purchase {id}, which has not finished.
+  Finish it, or cancel it with cancel_purchase and that purchase_id, then call request_purchase again with the same
+  details — this purchase resumes. No money was held." Without it: "Your own card is resting and cannot be used for a
+  new purchase right now. Call request_purchase again later with the same details — this purchase resumes. No money
+  was held." The id is put into the sentence only when it has the shape of a purchase id. A `next_step` the API wrote
+  is kept; no other block reason gets one. `tests/fixtures/api/mcp_wire_responses.json` is the API's new copy.
 - **The card is "taking longer than usual" counted from the person's yes.** With reason `approved_getting_card`,
   the API's `still_waiting` now carries `approved_at` (when the person approved, ISO 8601 UTC). The 60 seconds after
   which `next_step` says "The person approved, but the card is taking longer than usual. …" are counted from it, so a
