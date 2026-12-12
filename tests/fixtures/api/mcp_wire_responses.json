@@ -171,6 +171,22 @@
             "status": "string",
             "updated_at": "string"
           }
+        },
+        {
+          "variant": "blocked_agent_card_busy",
+          "source": "mapper: refused before the hold, the agent's own card held by its earlier purchase — blocking_purchase_id (SHAT-9187)",
+          "status": 201,
+          "shape": {
+            "block_reason": "string",
+            "blocking_purchase_id": "string",
+            "category": "string",
+            "created_at": "string",
+            "delegation_id": "null",
+            "is_ready": "boolean",
+            "purchase_id": "string",
+            "status": "string",
+            "updated_at": "string"
+          }
         }
       ]
     },
@@ -579,6 +595,22 @@
             "is_ready": "boolean",
             "purchase_id": "string",
             "retry_advice": "string",
+            "status": "string",
+            "updated_at": "string"
+          }
+        },
+        {
+          "variant": "blocked_agent_card_busy",
+          "source": "mapper: refused before the hold, the agent's own card held by its earlier purchase — blocking_purchase_id (SHAT-9187)",
+          "status": 200,
+          "shape": {
+            "block_reason": "string",
+            "blocking_purchase_id": "string",
+            "category": "string",
+            "created_at": "string",
+            "delegation_id": "null",
+            "is_ready": "boolean",
+            "purchase_id": "string",
             "status": "string",
             "updated_at": "string"
           }
