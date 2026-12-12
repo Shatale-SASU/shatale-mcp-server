@@ -144,6 +144,29 @@ export const AWAIT_APPROVED_GETTING_CARD_SENTENCE =
  * SHAT-9099. `next_step` beside the API's answer: what to do now, in the product's words, byte for byte. Only where
  * the answer leaves one thing to do — none for declined, expired, ended, or an outcome this release does not know.
  */
+/**
+ * SHAT-9187 п.3. `next_step` beside a request_purchase answer blocked with block_reason agent_card_busy: the API refused
+ * this purchase BEFORE any hold on the person's card, because the agent's own card is held by an earlier purchase of
+ * the agent that has not finished (`blocking_purchase_id` names it) or is resting (no id). The same details asked
+ * again come back as THIS purchase (the key is derived from them), and it resumes once the card is free. The id goes
+ * into the sentence because an agent that lost its context no longer has it (Volan, 12.12). It is put in only when it
+ * has the shape of our purchase ids — anything else is never echoed into the agent's text.
+ */
+export function nextStepAgentCardBusy(blockingPurchaseId: unknown): string {
+  if (typeof blockingPurchaseId === 'string' && PURCHASE_ID_SHAPE.test(blockingPurchaseId)) {
+    return (
+      `Your own card is busy with your earlier purchase ${blockingPurchaseId}, which has not finished. Finish it, or ` +
+      'cancel it with cancel_purchase and that purchase_id, then call request_purchase again with the same details — ' +
+      'this purchase resumes. No money was held.'
+    )
+  }
+  return NEXT_STEP_AGENT_CARD_RESTING
+}
+/** A purchase id as our API mints it: a ULID, 26 characters of Crockford base32. */
+const PURCHASE_ID_SHAPE = /^[0-9A-HJKMNP-TV-Z]{26}$/
+export const NEXT_STEP_AGENT_CARD_RESTING =
+  'Your own card is resting and cannot be used for a new purchase right now. Call request_purchase again later with ' +
+  'the same details — this purchase resumes. No money was held.'
 export const NEXT_STEP_AWAIT_APPROVAL =
   "Call await_purchase_approval and keep calling it until the answer changes. Don't ask the person to write to you."
 /**
@@ -345,7 +368,8 @@ function leavesAPayStep(purchase: unknown): boolean {
 }
 
 /**
- * The answer of request_purchase with `next_step` after the API's own keys: wait on pending_approval; on payment_ready
+ * The answer of request_purchase with `next_step` after the API's own keys: wait on pending_approval; finish or cancel
+ * the earlier purchase on blocked agent_card_busy (SHAT-9187); on payment_ready
  * the conditional pay step, unless the answer takes it away (leavesAPayStep); nothing otherwise. An idempotent replay
  * gets the same conditional text — that is what the condition is for. A `next_step` the API wrote itself is kept.
  */
@@ -354,6 +378,9 @@ export function withRequestNextStep(result: unknown): unknown {
   const r = result as Record<string, unknown>
   if ('next_step' in r) return result
   if (r.status === 'pending_approval') return { ...r, next_step: NEXT_STEP_AWAIT_APPROVAL }
+  if (r.status === 'blocked' && r.block_reason === 'agent_card_busy') {
+    return { ...r, next_step: nextStepAgentCardBusy(r.blocking_purchase_id) }
+  }
   if (leavesAPayStep(r)) return { ...r, next_step: NEXT_STEP_PAY_IF_NOT_PAID }
   return result
 }
