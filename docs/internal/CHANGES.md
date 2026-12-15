@@ -5,6 +5,13 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **The hosted server names the scopes a client asks for.** `/.well-known/oauth-protected-resource` now carries
+  `scopes_supported`: `purchases:write`, `agents:read`, `credentials:write`, `agent_subscriptions:read` — the same
+  words the authorization server lists, in its order. A client built on the MCP TypeScript SDK takes the scope of its
+  sign-in from the 401's `scope`, then from this document, then from its own metadata, and never from the
+  authorization server's list; without this field such a client signed in with no scope and was refused
+  `invalid_scope` before the person saw the consent page. What a grant gets is still decided by the authorization
+  server. The 401 still carries no scope of this server's own.
 - **A purchase refused because the agent's own card is busy says what to do.** When `request_purchase` is answered
   `blocked` with `block_reason` `agent_card_busy` (the agent's own card is held by an earlier purchase of the agent
   that has not finished, or is resting; nothing was held on the person's card), the answer carries `next_step`. With
