@@ -5,6 +5,12 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **The card's `next_step` puts the save box first.** On some payment pages the option to save the card (for example
+  "Save my information with Link") disappears when the country changes, while it stays ticked, and the payment can then
+  not be finished safely. The sentence beside a revealed card now begins: "Do this first, before you choose a country or
+  fill in the address: untick any option to save the card or your details with the shop or a payment service (for
+  example "Save my information with Link"). Changing the country can hide that option while it stays ticked." and ends,
+  as before, with "If you can't untick it, don't pay: tell the person what stopped you."
 
 ## [2.3.0] — 2026-12-15
 - **The hosted server names the scopes a client asks for.** `/.well-known/oauth-protected-resource` now carries

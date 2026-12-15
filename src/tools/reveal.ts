@@ -53,6 +53,10 @@ const REVEALED_CARD_FIELDS = ['pan', 'cvv', 'exp_month', 'exp_year', 'last4'] as
  * 🔴 SHAT-9168 [ДЕНЬГИ] — `next_step` beside the revealed card: untick every offer to keep the card, or do not pay. In
  * the product's words, byte for byte (product copy, 11.12.2026).
  *
+ * 🔴 SHAT-9194 [ДЕНЬГИ] — AND FIRST, BEFORE THE COUNTRY. On a Stripe page the «save» option can vanish when the country
+ * changes while it stays ticked, and then the payment cannot be finished safely. So the untick comes first, before the
+ * country or the address. The product's words, byte for byte (product copy, 15.12.2026).
+ *
  * The agent pays in its OWN browser, and a checkout may offer to keep what it was given — Stripe's «Save my
  * information with Link», a shop's «save this card». A card kept there is our card, outside its purchase:
  * the next payment needs no reveal and no person's yes. The concierge guards this in its own browser code; an agent
@@ -60,8 +64,9 @@ const REVEALED_CARD_FIELDS = ['pan', 'cvv', 'exp_month', 'exp_year', 'last4'] as
  * build this answer in this one handler). The card's own five fields are unchanged; this key is beside them.
  */
 export const NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED =
-  'Before you pay, untick any option to save the card or your details with the shop or a payment service (for ' +
-  'example "Save my information with Link"). If you can\'t untick it, don\'t pay: tell the person what stopped you.'
+  'Do this first, before you choose a country or fill in the address: untick any option to save the card or your ' +
+  'details with the shop or a payment service (for example "Save my information with Link"). Changing the country ' +
+  'can hide that option while it stays ticked. If you can\'t untick it, don\'t pay: tell the person what stopped you.'
 
 // ⚠️ THE PERSON IS REQUIRED (SHAT-8736). The transition SHAT-3023 / SHAT-4051 opened — absent person
 // served unscoped, with a deprecation in `_meta` and on stderr — is closed. shatale-api already refuses

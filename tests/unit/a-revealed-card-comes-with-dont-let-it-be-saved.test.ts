@@ -13,11 +13,13 @@ import { ShataleClient } from '../../src/client.js'
  * (buildHostedRoster, the roster the hosted server serves).
  *
  * THE LITERAL IS THE PIN. It is typed here, not imported: a test comparing a constant with itself proves nothing about
- * the words. Product copy, 11.12.2026 (second wording: «a payment service», not «a wallet»), byte for byte.
+ * the words. Product copy, 11.12.2026 (second wording: «a payment service», not «a wallet»), byte for byte; SHAT-9194
+ * (15.12.2026): «Do this first, before you choose a country or fill in the address» in front, and the country's reason.
  */
 const DONT_LET_IT_BE_SAVED =
-  'Before you pay, untick any option to save the card or your details with the shop or a payment service (for ' +
-  'example "Save my information with Link"). If you can\'t untick it, don\'t pay: tell the person what stopped you.'
+  'Do this first, before you choose a country or fill in the address: untick any option to save the card or your ' +
+  'details with the shop or a payment service (for example "Save my information with Link"). Changing the country ' +
+  'can hide that option while it stays ticked. If you can\'t untick it, don\'t pay: tell the person what stopped you.'
 
 const BASE = 'https://api.example.test'
 const CARD = { pan: '4000056655665556', cvv: '123', exp_month: '12', exp_year: '2030', last4: '5556' }
