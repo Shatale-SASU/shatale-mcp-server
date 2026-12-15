@@ -34,6 +34,18 @@ import type { ServiceIdentity } from './service-identity.js'
  * flow is listening. This server never writes a scope of its own into a 401.
  */
 
+/**
+ * The scopes a client asks for to use this resource — the protected-resource metadata's `scopes_supported`.
+ *
+ * 🔴 THE SAME FOUR WORDS THE AUTHORIZATION SERVER GRANTS, AND NOTHING THIS SERVER DECIDES. They are the API's
+ * `scopes_supported` (shatale-api internal/personoauth GrantableScopes, served at
+ * /.well-known/oauth-authorization-server), copied in its order; the API still decides what a grant gets — a client
+ * that may not be granted the card number is narrowed there to the scopes without money, whatever it asked. No
+ * word here names the card number. A word the API does not know would make /oauth/authorize refuse every sign-in
+ * (`invalid_scope`), so this list changes only in the release that changes the API's — never ahead of it.
+ */
+export const RESOURCE_SCOPES = ['purchases:write', 'agents:read', 'credentials:write', 'agent_subscriptions:read'] as const
+
 export const PERSON_TOKEN_PREFIX = 'sp_at_'
 const MAX_TOKEN_LENGTH = 512
 /** One MCP request; a larger body is refused before it is parsed. */
@@ -161,11 +173,14 @@ function relayChallenge(res: ServerResponse, challengeOf: () => AuthChallenge | 
 export function createHostedHandler(deps: HostedDeps): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   const log = deps.log ?? ((line: string) => void process.stderr.write(`${line}\n`))
   const buildRoster = deps.buildRoster ?? buildHostedRoster
-  // RFC 9728 §2. No `scopes_supported`: a client then takes the scopes from the authorization server's own
-  // metadata, which is the one list of what may be granted — and never names the card number.
+  // RFC 9728 §2. `scopes_supported` IS named (SHAT-9272): a client of the MCP TypeScript SDK reads the scope to ask
+  // for from the 401's `scope`, then from THIS document's scopes_supported, then from its own metadata — never from
+  // the authorization server's. Without it such a client (OpenClaw 2026.12.11, measured on the stand 15.12.2026)
+  // sent /oauth/authorize no scope at all and was refused 400 invalid_scope before the person saw anything.
   const prm = {
     resource: deps.publicUrl,
     authorization_servers: [deps.authorizationServer],
+    scopes_supported: [...RESOURCE_SCOPES],
     bearer_methods_supported: ['header'],
   }
   const unauthorized = { 'www-authenticate': noTokenChallenge(deps.resourceMetadataUrl) }

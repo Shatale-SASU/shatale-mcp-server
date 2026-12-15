@@ -5,6 +5,13 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **The hosted server names the scopes a client asks for.** `/.well-known/oauth-protected-resource` now carries
+  `scopes_supported`: `purchases:write`, `agents:read`, `credentials:write`, `agent_subscriptions:read` — the same
+  words the authorization server lists, in its order. A client built on the MCP TypeScript SDK takes the scope of its
+  sign-in from the 401's `scope`, then from this document, then from its own metadata, and never from the
+  authorization server's list; without this field such a client signed in with no scope and was refused
+  `invalid_scope` before the person saw the consent page. What a grant gets is still decided by the authorization
+  server. The 401 still carries no scope of this server's own.
 - **A cancel refused because money is already moving reaches the agent by its own code.** `DELETE /v1/purchases/{id}`
   answers 409 `cancel_refused_money_in_flight` when the card may already have been charged or the shop was already
   paid. `cancel_purchase` now forwards that code with "This purchase can't be cancelled now: money for it is already

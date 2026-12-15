@@ -59,11 +59,12 @@ describe('hosted mode: a resource server that asks for a person\'s token', () =>
   test('the protected-resource metadata names this resource and the Shatale authorization server', async () => {
     const a = await httpsCall(hosted.port, cert, { path: '/.well-known/oauth-protected-resource' })
     expect(a.status).toBe(200)
-    // Exactly these fields: no scopes_supported, so a client takes the scopes from the authorization server's
-    // own list, which never names the card number.
+    // Exactly these fields. scopes_supported since SHAT-9272: an MCP-SDK client takes its scope from here, never from
+    // the authorization server's list — the same four words the API grants, none naming the card number.
     expect(JSON.parse(a.text)).toEqual({
       resource: PUBLIC_URL,
       authorization_servers: [AUTHORIZATION_SERVER],
+      scopes_supported: ['purchases:write', 'agents:read', 'credentials:write', 'agent_subscriptions:read'],
       bearer_methods_supported: ['header'],
     })
   })
