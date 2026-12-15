@@ -240,6 +240,18 @@ const FORWARDED_CODES: Record<string, { message: string; suggested_fix: string }
     message: "Spending for personal accounts isn't switched on yet, so this purchase wasn't made. Nothing was charged.",
     suggested_fix: "Don't retry: this account can't spend yet. Tell the person their purchase wasn't made and nothing was charged.",
   },
+  // SHAT-9239 (409 on DELETE /v1/purchases/{id}). The cancel is refused because money for the purchase is already
+  // moving — the card may already have been charged, or the shop was paid. Without this entry the refusal reached the
+  // agent as «API request failed (HTTP 409)… Check your API key and request parameters, then retry», and Hermes retried
+  // a cancel that meets the same refusal every time (night of 14.12.2026, case 4a). The API carries what Shatale said
+  // for the person under person_message. suggested_fix: product copy, verbatim (SHAT-9239, 15.12.2026); the API's
+  // suggestedFix for this code is the same sentence. EDIT BOTH.
+  cancel_refused_money_in_flight: {
+    message: "This purchase can't be cancelled now: money for it is already moving.",
+    suggested_fix:
+      "Do not retry the cancel. Money for this purchase is already moving, so it can't be cancelled now. " +
+      'Tell the person what Shatale said; they can follow the purchase in the Shatale app.',
+  },
 }
 
 /**
@@ -251,6 +263,8 @@ const CODES_WITH_A_PERSON_MESSAGE = new Set([
   'currency_mismatch_purchase_canceled',
   'currency_mismatch_hold_stands',
   'page_currency_not_convertible',
+  // SHAT-9239: the refused cancel — «Tell the person what Shatale said» needs what Shatale said.
+  'cancel_refused_money_in_flight',
 ])
 
 /** The longest person_message carried. The product copy's longest sentence set is ~290 characters; this is room, not a target. */

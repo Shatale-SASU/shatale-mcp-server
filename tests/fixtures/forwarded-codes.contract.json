@@ -6,6 +6,7 @@
     "ambiguous_email",
     "api_error",
     "auth_failed",
+    "cancel_refused_money_in_flight",
     "captcha_invalid",
     "captcha_misconfigured",
     "captcha_missing",
@@ -94,6 +95,7 @@
   ],
   "forwarded": [
     "agent_not_found",
+    "cancel_refused_money_in_flight",
     "currency_mismatch_hold_stands",
     "currency_mismatch_purchase_canceled",
     "page_currency_not_convertible",
