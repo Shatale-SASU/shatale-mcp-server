@@ -188,7 +188,7 @@ describe('SHAT-6291: shipping address', () => {
       const tool = (await client.send('tools/list')).result.tools.find((t: { name: string }) => t.name === 'get_shipping_address')
       expect(tool, 'get_shipping_address is not advertised').toBeDefined()
       expect(Object.keys(tool.inputSchema.properties).sort()).toEqual(['publisher_user_id', 'purchase_id'])
-      for (const phrase of ['PERSONAL DATA', 'payment_ready', 'account is active', 'not after completion', 'journaled', 'visible to the person', 'delivery']) {
+      for (const phrase of ['PERSONAL DATA', 'payment_ready', 'account is active', 'not after completion', 'Every read is recorded', 'shown to the person', 'not to be stored, reused, repeated back or sent anywhere else', 'delivery']) {
         expect(tool.description, `description lacks "${phrase}"`).toContain(phrase)
       }
     })

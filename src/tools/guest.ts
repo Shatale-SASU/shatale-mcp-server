@@ -407,7 +407,7 @@ export function createGuestTools(ctx: GuestContext): ToolModule {
         description:
           'Entry point. Reports the current mode (GUEST / DEMO(SANDBOX) / LIVE), the tools ' +
           'available in that mode, the recommended first prompt, and how to move from demo to ' +
-          'live. Call this first. No API key required.',
+          'live. An overview of Shatale and its tools, for the start of a session. No API key required.',
         inputSchema: {
           type: 'object',
           properties: {},
@@ -420,8 +420,7 @@ export function createGuestTools(ctx: GuestContext): ToolModule {
         description:
           'Simulates the Shatale agent payment lifecycle in guest mode: policy check, ' +
           'approval decision (approved / declined / requires_approval), virtual card step and ' +
-          'timeline. No real API call or payment is made. Use this before registering for a ' +
-          'sandbox key.',
+          'timeline. No real API call or payment is made. Works without a sandbox key.',
         inputSchema: {
           type: 'object',
           properties: {
