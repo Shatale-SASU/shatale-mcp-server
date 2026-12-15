@@ -23,6 +23,28 @@ History before 2.1.2 is in git history (the former CHANGELOG.md).
   destructiveHint: false` on the reads that carry personal data, a secret or links that act for the person, so a
   client still asks the person first. The server's instructions on connect, `next_step` and `suggested_fix` in
   answers and every `title` are unchanged.
+- **A purchase amount goes up in its currency's minor unit, not ×100 for every currency (SHAT-9284).**
+  `request_purchase` takes `amount` in major units and sends `amount_cents` in the minor unit of the currency by its
+  ISO 4217 exponent: 0 decimals for JPY, KRW, VND, CLP, ISK, the CFA and CFP francs and the other zero-decimal codes;
+  3 for BHD, IQD, JOD, KWD, LYD, OMR and TND; 4 for CLF and UYW; 2 for EUR, USD, GBP and the other two-decimal codes
+  the API knows. The code is read trimmed and upper-cased. Until now every amount was multiplied by 100: JPY 5790
+  went up as 579000, a hundred times the price, and BHD 1.234 as 123. Now JPY 5790 → 5790, BHD 1.234 → 1234,
+  KWD 0.5 → 500, EUR 12.34 → 1234.
+  The accepted codes are exactly the API's (71). A three-letter code outside them — `ABC`, `XXX`, `XTS`, `XAU`, or a
+  real currency whose minor unit the API does not know, such as `KZT` — is refused before anything is sent and never
+  read as two decimals: `Invalid input: currency: {CUR} is not a currency Shatale can pay in`, with the code trimmed
+  and upper-cased. `currency must be a 3-letter ISO code` is now said only of input that is not three letters
+  (`EURO`, empty, digits). An amount with more decimals than its currency has (JPY 1.5, EUR 1.005, BHD 1.2345) is
+  refused before anything is sent instead of being rounded: `Invalid input: amount: amount has too many decimal
+  places: {CUR} amounts have at most {n} (e.g. {example})`, the example being 1234, 84.31, 1.234 or 1.2345 for 0, 2,
+  3 or 4 decimals. Floating noise such as 0.1 + 0.2 is not a decimal.
+  The upper bound is unchanged for two-decimal currencies — 100,000 EUR, as before — and is now held as the same
+  10,000,000 minor units for every currency: 10,000,000 JPY, 10,000 BHD. The refusal names it in the currency:
+  `amount exceeds maximum (100,000 EUR)` (it said `(100,000)` whatever the currency).
+  For a two-decimal currency the figure sent, and so the derived idempotency key, is exactly what it was, so a retry
+  of a purchase started on an earlier version still de-duplicates. For a zero-, three- or four-decimal currency the
+  derived key changes, because the old one was derived from the wrong figure: a retry across the upgrade of such a
+  purchase is not matched to it.
 - **A purchase refused because the agent's own card is busy says what to do.** When `request_purchase` is answered
   `blocked` with `block_reason` `agent_card_busy` (the agent's own card is held by an earlier purchase of the agent
   that has not finished, or is resting; nothing was held on the person's card), the answer carries `next_step`. With
