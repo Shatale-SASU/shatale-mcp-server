@@ -14,7 +14,7 @@ mcp_servers:
     command: "npx"
     args: ["-y", "shatale-mcp-server"]
     env:
-      SHATALE_API_KEY: "sk_sandbox_your_key_here"
+      SHATALE_API_KEY: "sk_sandbox_<paste-your-key>"
 ```
 
 Then run `/reload mcp` in a Hermes chat (Hermes Agent v1.0.0 renamed it: typing `/reload-mcp` answers "`/reload-mcp` is now `/reload mcp`"). The `command`, `args` and `env` fields follow the Hermes MCP guide: https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp
