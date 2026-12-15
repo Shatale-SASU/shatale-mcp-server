@@ -131,13 +131,14 @@ export function withSecondPurchaseAtShopNoted(result: unknown): unknown {
 export const REQUEST_PURCHASE_ORDER =
   'Start here to buy something for the person. A purchase goes: request_purchase → await_purchase_approval (the ' +
   "person answers in the Shatale app) → the shop's form from get_checkout_customer and get_checkout_cardholder → " +
-  'the total checked → reveal_card → one payment. After a shop error, get_purchase_status shows where the purchase ' +
-  'stands. '
+  'the total checked → reveal_card → one payment. After a shop error the payment may already have gone through, and ' +
+  'paying again would charge twice; get_purchase_status shows where the purchase stands. '
 
 /** await_purchase_approval on still_waiting (SHAT-9099, SHAT-9253; the product's words byte for byte). */
 export const AWAIT_STILL_WAITING_SENTENCE =
-  'or still_waiting, which means the person has not answered yet and there is no card to pay with; each call waits ' +
-  'for the answer for a while, then returns. The person answers in the Shatale app, not in this conversation.'
+  'or still_waiting, which means the person has not answered yet and there is no card to pay with; their answer can ' +
+  'still come, and each call waits for it for a while before returning. The person answers in the Shatale app, not ' +
+  'in this conversation.'
 
 /** await_purchase_approval on the reason the API gives a still_waiting whose card is being made (SHAT-9099, SHAT-9253). */
 export const AWAIT_APPROVED_GETTING_CARD_SENTENCE =

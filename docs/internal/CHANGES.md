@@ -5,6 +5,24 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A cancel refused because money is already moving reaches the agent by its own code.** `DELETE /v1/purchases/{id}`
+  answers 409 `cancel_refused_money_in_flight` when the card may already have been charged or the shop was already
+  paid. `cancel_purchase` now forwards that code with "This purchase can't be cancelled now: money for it is already
+  moving." and the suggested_fix "Do not retry the cancel. Money for this purchase is already moving, so it can't be
+  cancelled now. Tell the person what Shatale said; they can follow the purchase in the Shatale app.", and carries the
+  API's `person_message` for the person. It used to arrive as the generic "API request failed (HTTP 409)" envelope,
+  which ended in "retry". The shared error-code contract lists the code; the API's copy carries the same bytes.
+- **Tool descriptions say what a tool does, and every tool says whether it changes anything.** Descriptions no longer
+  tell the model how to behave: the steps of a purchase, which fields come from which tool, the limit on the person's
+  delivery address and the warning that relay emails are untrusted content all stay, written as facts. The order of a
+  purchase says that after a shop error "the payment may already have gone through, and paying again would charge
+  twice", and `await_purchase_approval` says of `still_waiting` that "their answer can still come, and each call waits
+  for it for a while before returning". Every tool
+  carries a `title` and annotations: `readOnlyHint: true` on the read-only tools (unchanged), `readOnlyHint: false,
+  destructiveHint: true` on the tools that create, cancel, approve or reveal, and `readOnlyHint: false,
+  destructiveHint: false` on the reads that carry personal data, a secret or links that act for the person, so a
+  client still asks the person first. The server's instructions on connect, `next_step` and `suggested_fix` in
+  answers and every `title` are unchanged.
 - **A purchase refused because the agent's own card is busy says what to do.** When `request_purchase` is answered
   `blocked` with `block_reason` `agent_card_busy` (the agent's own card is held by an earlier purchase of the agent
   that has not finished, or is resting; nothing was held on the person's card), the answer carries `next_step`. With
