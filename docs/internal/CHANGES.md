@@ -5,6 +5,10 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A refused card hand-out says why.** When the API refuses to hand out a purchase's card again — the limit of
+  hand-outs reached, the 30-minute window since the first one closed, or a sign that the card may already have
+  been used — the agent now gets that reason and what to do next, instead of the generic conflict that ended in
+  "retry".
 
 ## [2.3.0] — 2026-12-15
 - **The hosted server names the scopes a client asks for.** `/.well-known/oauth-protected-resource` now carries
