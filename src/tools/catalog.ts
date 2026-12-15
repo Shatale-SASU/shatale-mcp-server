@@ -45,7 +45,7 @@ export function createCatalogTools(client: ShataleClient): ToolModule {
         title: 'Returns details about a merchant.',
         description:
           'Get detailed information about a specific merchant, including their MCP server configuration, ' +
-          'available tools, rate limits, and capabilities. Use this after search_merchants to get integration details.',
+          'available tools, rate limits, and capabilities. Integration details for a merchant id returned by search_merchants.',
         inputSchema: {
           type: 'object',
           properties: {

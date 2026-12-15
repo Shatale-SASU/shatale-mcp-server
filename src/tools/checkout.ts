@@ -108,9 +108,10 @@ const SHIPPING_ADDRESS_FIELDS = [
  * (the consent screen). A publisher key's person never sees that
  * screen, and no consent of the same reach was found on that path, so its description does not claim one.
  */
+// SHAT-9253: a fact, not a command — the product's words byte for byte.
 export const CUSTOMER_ALREADY_AGREED =
-  ' The person already agreed to share these with the shop when they connected you: fill them in without asking. ' +
-  'Ask only for what is missing here.'
+  ' The person agreed to share these with the shop when they connected you. Fields not returned here were not ' +
+  'shared and can only come from the person.'
 
 /**
  * `hosted`: the person is the one the request's token was granted for, and the API takes them from
@@ -144,10 +145,11 @@ export function createCheckoutTools(client: ShataleClient, options: { hosted?: b
       {
         name: 'get_checkout_cardholder',
         title: 'Provides the cardholder fields needed to complete checkout.',
+        annotations: { readOnlyHint: false, destructiveHint: false },
         description:
           "The CARDHOLDER / billing identity to put in a merchant's cardholder and billing-address " +
-          'fields: Shatale (the legal owner of the card being used). This is NOT the buyer — use ' +
-          'get_checkout_customer for the buyer/customer fields. This returns an IDENTITY only: the ' +
+          'fields: Shatale (the legal owner of the card being used). This is not the buyer: the ' +
+          "buyer's fields come from get_checkout_customer. This returns an IDENTITY only: the " +
           'card number, expiry and CVV are NOT returned here; card entry is handled out-of-band.',
         inputSchema: {
           type: 'object',
@@ -158,10 +160,11 @@ export function createCheckoutTools(client: ShataleClient, options: { hosted?: b
       {
         name: 'get_checkout_customer',
         title: 'Provides the customer details needed for a checkout form.',
+        annotations: { readOnlyHint: false, destructiveHint: false },
         description:
           "The BUYER / customer identity to put in a merchant's name, email and customer/donor " +
-          'fields: the end-user this purchase is for. This is NOT the cardholder — use ' +
-          'get_checkout_cardholder for the cardholder/billing fields.' +
+          'fields: the end-user this purchase is for. This is not the cardholder: the ' +
+          "cardholder's and billing fields come from get_checkout_cardholder." +
           (hosted ? CUSTOMER_ALREADY_AGREED : ''),
         inputSchema: {
           type: 'object',
@@ -172,17 +175,18 @@ export function createCheckoutTools(client: ShataleClient, options: { hosted?: b
       {
         name: 'get_shipping_address',
         title: 'Provides the shipping address for an order.',
+        annotations: { readOnlyHint: false, destructiveHint: false },
         description:
           "Read the person's delivery address for THIS purchase, to complete a merchant's shipping " +
           'form. It is PERSONAL DATA. It is released only while the purchase is payment_ready ' +
           'AND the person\'s account is active (not after completion), and only for a purchase that asked for shipping (request_purchase with ' +
-          'requires_shipping: true). EVERY read is journaled and is visible to the person in their ' +
-          'account. Use it only to complete this purchase\'s delivery: do not store it, do not reuse ' +
-          'it for another purchase, and do not repeat it back or send it anywhere else. If it comes ' +
-          'back as missing, send the person to add an address (follow next_action open_url when it is ' +
-          'given); if not ready, wait for the purchase to be payment_ready (and the account active); if shipping is not ' +
-          'required, the purchase was created without requires_shipping; not_found means check the ' +
-          'ids.',
+          'requires_shipping: true). ' +
+          // SHAT-9253: the limit on the person's data stays — it is about this tool — in the product's words.
+          "The address is for this purchase's delivery only: it is not to be stored, reused, repeated back or sent " +
+          'anywhere else. Every read is recorded and shown to the person. ' +
+          'missing: the person has no address on file — next_action open_url, when given, is where they add one; ' +
+          'not ready: the purchase is not payment_ready or the account is not active; shipping not required: the ' +
+          'purchase was created without requires_shipping; not_found: no purchase with these ids.',
         inputSchema: {
           type: 'object',
           properties: {
