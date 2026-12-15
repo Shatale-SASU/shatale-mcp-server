@@ -141,38 +141,59 @@ describe('request_purchase refuses before anything is sent', () => {
       description: 'minor unit probe',
     })
 
+  // The words, byte for byte: an agent reads them, and a copy of a rule here would agree with a wrong one.
   test.each([
-    [1.5, 'JPY', 'decimal'],
-    [1.005, 'EUR', 'decimal'],
-    [1.2345, 'BHD', 'decimal'],
-    [1_000_000.01, 'EUR', 'maximum (1,000,000 EUR)'],
-    [100_000_001, 'JPY', 'maximum (100,000,000 JPY)'],
-    [100_000.001, 'BHD', 'maximum (100,000 BHD)'],
+    [1.5, 'JPY', 'amount has too many decimal places: JPY amounts have at most 0 (e.g. 1234)'],
+    [1.005, 'EUR', 'amount has too many decimal places: EUR amounts have at most 2 (e.g. 84.31)'],
+    [1.2345, 'BHD', 'amount has too many decimal places: BHD amounts have at most 3 (e.g. 1.234)'],
+    [1.5, 'jpy', 'amount has too many decimal places: JPY amounts have at most 0 (e.g. 1234)'],
+    [1.23456, 'CLF', 'amount has too many decimal places: CLF amounts have at most 4 (e.g. 1.2345)'],
+    // The bound is 10,000,000 minor units: exactly the 100,000 EUR it always was, not the API's own 100,000,000.
+    [100_000.01, 'EUR', 'amount exceeds maximum (100,000 EUR)'],
+    [10_000_001, 'JPY', 'amount exceeds maximum (10,000,000 JPY)'],
+    [10_000.001, 'BHD', 'amount exceeds maximum (10,000 BHD)'],
+    [1_000_000, 'EUR', 'amount exceeds maximum (100,000 EUR)'],
   ])('%s %s is refused and nothing reaches the API', async (amount, currency, says) => {
     mock.requests.length = 0
     const res = await call(amount, currency)
     const text = res.content[0].text as string
     expect(res.isError, text).toBe(true)
-    expect(text).toContain('Invalid input: amount: ')
-    expect(text).toContain(says)
+    expect(text).toBe(`Invalid input: amount: ${says}`)
     expect(mock.requests, 'a request reached the API').toHaveLength(0)
   })
 
-  test.each(['ABC', 'XTS', 'XXX', 'XAU', 'KZT', 'EURO', ''])(
-    'currency %j, whose minor unit is not known, is refused and nothing reaches the API',
+  test.each([
+    ['ABC', 'ABC'],
+    ['XTS', 'XTS'],
+    ['XXX', 'XXX'],
+    ['XAU', 'XAU'],
+    ['KZT', 'KZT'],
+    ['abc', 'ABC'],
+  ])('three letters %j naming no currency we know are refused by name, and nothing reaches the API', async (currency, named) => {
+    mock.requests.length = 0
+    const res = await call(10, currency)
+    const text = res.content[0].text as string
+    expect(res.isError, text).toBe(true)
+    expect(text).toBe(`Invalid input: currency: ${named} is not a currency Shatale can pay in`)
+    expect(mock.requests, 'a request reached the API').toHaveLength(0)
+  })
+
+  test.each(['EURO', '', '123', 'E1R', ' JPY'])(
+    '%j is not three letters: the old sentence, and nothing reaches the API',
     async (currency) => {
       mock.requests.length = 0
       const res = await call(10, currency)
       const text = res.content[0].text as string
       expect(res.isError, text).toBe(true)
-      expect(text).toContain('Invalid input: currency: currency must be a 3-letter ISO code')
+      expect(text).toBe('Invalid input: currency: currency must be a 3-letter ISO code')
       expect(mock.requests, 'a request reached the API').toHaveLength(0)
     },
   )
 
   test.each([
-    [1_000_000, 'EUR', 100_000_000],
-    [100_000_000, 'JPY', 100_000_000],
+    [100_000, 'EUR', 10_000_000],
+    [10_000_000, 'JPY', 10_000_000],
+    [10_000, 'BHD', 10_000_000],
     [5790, 'jpy', 5790],
     [1.234, 'BHD', 1234],
   ])('%s %s goes up as %s (control: the bound lets the bound through)', async (amount, currency, minor) => {

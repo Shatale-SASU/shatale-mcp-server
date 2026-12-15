@@ -32,8 +32,13 @@ const ISO_4217_EXPONENTS: Readonly<Record<string, number>> = Object.freeze({
   CNY: 2, RUB: 2, UAH: 2, QAR: 2, LKR: 2, PKR: 2, BDT: 2,
 })
 
-/** The upper bound of a purchase, in minor units of its currency — the API's own request-boundary bound. */
-export const MAX_PURCHASE_AMOUNT_MINOR = 100_000_000
+/**
+ * The upper bound of a purchase, in minor units of its currency: 10,000,000, which is exactly the 100,000 EUR this
+ * server has always taken, now held in the same minor units for every currency (100,000 EUR, 10,000,000 JPY,
+ * 10,000 BHD). ⚠️ NOT THE API'S OWN BOUND (100,000,000): taking that would raise this server's limit tenfold, a
+ * change to a money rule that nobody decided.
+ */
+export const MAX_PURCHASE_AMOUNT_MINOR = 10_000_000
 
 /** The code as the table reads it: " jpy" is JPY. */
 export function normaliseCurrency(currency: string): string {
@@ -88,7 +93,7 @@ export function toMinorUnits(amount: number, currency: string): MinorUnitResult 
   return { ok: true, minor, exponent }
 }
 
-/** The bound in major units of a currency of this exponent, for the sentence that names it: 1000000 EUR, 100000000 JPY. */
+/** The bound in major units of a currency of this exponent, for the sentence that names it: 100000 EUR, 10000000 JPY. */
 export function maxPurchaseAmountMajor(exponent: number): number {
   return MAX_PURCHASE_AMOUNT_MINOR / 10 ** exponent
 }

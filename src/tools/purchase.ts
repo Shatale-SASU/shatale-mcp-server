@@ -4,10 +4,13 @@ import type { ToolModule } from '../types.js'
 import { jsonResult, textResult } from '../types.js'
 import { errorResult } from '../errors.js'
 import { requireId, personIdSchema } from '../validate.js'
-import { normaliseCurrency, toMinorUnits, maxPurchaseAmountMajor, MAX_PURCHASE_AMOUNT_MINOR } from '../minor-unit.js'
+import { normaliseCurrency, minorUnitExponent, toMinorUnits, maxPurchaseAmountMajor, MAX_PURCHASE_AMOUNT_MINOR } from '../minor-unit.js'
 import { readPerson, markServedWithoutPerson, PUBLISHER_USER_ID_PROPERTY } from '../person-scope.js'
 
+// Only for input that is not three letters (EURO, empty, digits); a three-letter code outside the table gets its own.
 const CURRENCY_MUST_BE_ISO = 'currency must be a 3-letter ISO code'
+/** Three letters, as the currency is read: anything else is not a currency code at all. */
+const THREE_LETTERS = /^[A-Za-z]{3}$/
 
 // F-003: Zod input validation schemas
 const requestPurchaseSchema = z.object({
@@ -16,7 +19,7 @@ const requestPurchaseSchema = z.object({
   merchant: z.string().min(1, 'merchant is required'),
   // The upper bound and the decimals depend on the currency, so they are checked below, on the whole object.
   amount: z.number().finite().positive('amount must be positive'),
-  currency: z.string().length(3, CURRENCY_MUST_BE_ISO).default('EUR'),
+  currency: z.string().regex(THREE_LETTERS, CURRENCY_MUST_BE_ISO).default('EUR'),
   description: z.string().min(1, 'description is required'),
   user_hint: z.object({
     email: z.string().email().optional(),
@@ -28,34 +31,36 @@ const requestPurchaseSchema = z.object({
   requires_shipping: z.boolean().optional(),
 })
 
-/**
- * SHAT-9284 PLACEHOLDER — the sentence for an amount with more decimals than its currency has is the product
- * owner's to write; this one stands until it is given. It goes out in the usual "Invalid input: amount: …" shape.
- */
-export const AMOUNT_TOO_MANY_DECIMALS_PLACEHOLDER = (currency: string, exponent: number): string =>
-  `amount has more decimal places than ${currency} allows (${exponent})`
+/** An amount of each exponent, written with exactly as many decimals as the currency has. */
+const AMOUNT_EXAMPLE_BY_EXPONENT: Readonly<Record<number, string>> = { 0: '1234', 2: '84.31', 3: '1.234', 4: '1.2345' }
+
+export const AMOUNT_TOO_MANY_DECIMALS = (currency: string, exponent: number): string =>
+  `amount has too many decimal places: ${currency} amounts have at most ${exponent} (e.g. ${AMOUNT_EXAMPLE_BY_EXPONENT[exponent]})`
+
+export const CURRENCY_SHATALE_CANNOT_PAY_IN = (currency: string): string =>
+  `${currency} is not a currency Shatale can pay in`
 
 /**
- * SHAT-9284. The amount, read in its currency's minor unit, BEFORE anything is sent: more decimals than the currency
- * has is refused (not rounded), and the bound is the API's — 100,000,000 minor units — named in major units of the
- * currency, in the sentence the 100,000 bound always used.
+ * SHAT-9284. The amount, read in its currency's minor unit, BEFORE anything is sent: a three-letter code whose minor
+ * unit is not known is refused, more decimals than the currency has is refused (not rounded), and the bound is
+ * 10,000,000 minor units of the currency — exactly the 100,000 EUR it always was — named in major units of the
+ * currency.
  */
 function checkAmountInItsCurrency(value: { amount?: unknown; currency?: unknown }, ctx: z.RefinementCtx): void {
-  if (typeof value.amount !== 'number' || !(value.amount > 0) || typeof value.currency !== 'string') return
+  // Input that is not three letters already has its answer from the schema.
+  if (typeof value.currency !== 'string' || !THREE_LETTERS.test(value.currency)) return
   const currency = normaliseCurrency(value.currency)
-  const minor = toMinorUnits(value.amount, currency)
-  if (!minor.ok && minor.reason === 'unknown_currency') {
-    // A code whose minor unit is not known is refused, never read as two decimals. The sentence is the one a code of
-    // the wrong length already gets: such a code is not an ISO code this server knows.
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['currency'], message: CURRENCY_MUST_BE_ISO })
+  if (minorUnitExponent(currency) === undefined) {
+    // Never read as two decimals: a guessed exponent is a figure off by a power of ten.
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['currency'], message: CURRENCY_SHATALE_CANNOT_PAY_IN(currency) })
     return
   }
+  if (typeof value.amount !== 'number' || !(value.amount > 0)) return
+  const minor = toMinorUnits(value.amount, currency)
   if (!minor.ok) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['amount'],
-      message: AMOUNT_TOO_MANY_DECIMALS_PLACEHOLDER(currency, minor.exponent),
-    })
+    if (minor.reason !== 'unknown_currency') {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['amount'], message: AMOUNT_TOO_MANY_DECIMALS(currency, minor.exponent) })
+    }
     return
   }
   if (minor.minor > MAX_PURCHASE_AMOUNT_MINOR) {

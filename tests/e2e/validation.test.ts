@@ -51,7 +51,7 @@ describeIfKey('Input Validation', () => {
       publisher_user_id: testId('user'),
       agent_id: testId('agent'),
       merchant: testId('merchant'),
-      amount: 1_000_000.01,
+      amount: 999_999,
       currency: 'EUR',
       description: 'e2e validation test',
     })
