@@ -126,7 +126,7 @@ describe('sandbox_create_agent and the agent_not_found refusal', () => {
       inputSchema: { properties: Record<string, { description: string }> }
     }>
     const user = listed.find((t) => t.name === 'sandbox_create_user')!
-    expect(user.description).toContain('Create the agent first with sandbox_create_agent, then pass its id here.')
+    expect(user.description).toContain('agent_id is an id returned by sandbox_create_agent.')
     expect(user.description).not.toContain('NO TOOL HERE')
     expect(user.inputSchema.properties.agent_id.description).toBe(
       'The id of an agent: in the sandbox, one you created with sandbox_create_agent or in the ' +

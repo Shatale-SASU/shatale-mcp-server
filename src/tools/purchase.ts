@@ -124,21 +124,24 @@ export function withSecondPurchaseAtShopNoted(result: unknown): unknown {
  * of request_purchase, so an agent reads the order before it picks the tool. Ends with one space: the tool's own
  * description follows it.
  */
+//
+// SHAT-9253: the three texts below say what IS, not what the model must do. A directory's review rejects descriptions
+// that tell the model how to behave («Describe what the tool does, and don't tell Claude how to behave»); the steps and
+// the facts stay, the commands go. The product's words, byte for byte. `next_step` beside the answers is unchanged.
 export const REQUEST_PURCHASE_ORDER =
-  'Start here to buy something for the person. The order is: request_purchase; await_purchase_approval until the ' +
-  "answer changes (the person answers in Shatale, don't ask them to write to you); fill the shop's form with " +
-  "get_checkout_customer and get_checkout_cardholder (don't ask the person for what they return); check the total; " +
-  'reveal_card; pay once. If the shop shows an error, stop and call get_purchase_status. '
+  'Start here to buy something for the person. A purchase goes: request_purchase → await_purchase_approval (the ' +
+  "person answers in the Shatale app) → the shop's form from get_checkout_customer and get_checkout_cardholder → " +
+  'the total checked → reveal_card → one payment. After a shop error, get_purchase_status shows where the purchase ' +
+  'stands. '
 
-/** await_purchase_approval on still_waiting (SHAT-9099, the product's words byte for byte). */
+/** await_purchase_approval on still_waiting (SHAT-9099, SHAT-9253; the product's words byte for byte). */
 export const AWAIT_STILL_WAITING_SENTENCE =
-  'or still_waiting, which means there is no card to pay with yet: call this again right away, and keep calling ' +
-  'until the answer changes. Do not stop to ask the person to tell you; they answer in Shatale, not here.'
+  'or still_waiting, which means the person has not answered yet and there is no card to pay with; each call waits ' +
+  'for the answer for a while, then returns. The person answers in the Shatale app, not in this conversation.'
 
-/** await_purchase_approval on the reason the API gives a still_waiting whose card is being made (SHAT-9099). */
+/** await_purchase_approval on the reason the API gives a still_waiting whose card is being made (SHAT-9099, SHAT-9253). */
 export const AWAIT_APPROVED_GETTING_CARD_SENTENCE =
-  'With reason approved_getting_card, the person has already approved and the card is being prepared: do not ask ' +
-  'them again.'
+  'With reason approved_getting_card, the person has already approved and the card is being prepared.'
 
 /**
  * SHAT-9099. `next_step` beside the API's answer: what to do now, in the product's words, byte for byte. Only where
@@ -448,6 +451,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       {
         name: 'request_purchase',
         title: 'Starts a purchase request for approval.',
+        annotations: { readOnlyHint: false, destructiveHint: true },
         description:
           // NOT "executes the payment" — that was the description until SHAT-2683, and no branch of
           // the backend does it. RequestPurchase answers with a STATUS, and the reachable ones
@@ -467,9 +471,9 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
           'physical, pass requires_shipping: true. When the person has no shipping address on file ' +
           'the answer is blocked with block_reason shipping_address_required, state action_required, ' +
           'requirements [{type: shipping_address, status: missing}] and a next_action of type ' +
-          'open_url: send the person to that URL to add their address, and tell them why. No money ' +
-          'moves until an address exists. Never put an address in this request — it is refused; ' +
-          'once the purchase is payment_ready, read it with get_shipping_address.',
+          'open_url — the page where the person adds an address. No money ' +
+          'moves until an address exists. An address in this request is refused; ' +
+          'once the purchase is payment_ready, get_shipping_address returns it.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -530,6 +534,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       {
         name: 'get_purchase_status',
         title: 'Returns the status of a purchase.',
+        annotations: { readOnlyHint: false, destructiveHint: false },
         description: 'Get the current status of a purchase request by its ID.',
         inputSchema: {
           type: 'object',
@@ -546,6 +551,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       {
         name: 'await_purchase_approval',
         title: 'Waits for the person to approve or decline a purchase.',
+        annotations: { readOnlyHint: false, destructiveHint: false },
         description:
           'Wait for the person to answer a purchase that needs their approval, instead of polling. ' +
           'Returns approved, declined, expired, ended — ' +
@@ -555,7 +561,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
           ' ended means there will be no answer: the purchase was ' +
           'cancelled, abandoned or failed, its payment hold expired, or it was stopped without the person ' +
           'being asked; its reason field ' +
-          'says which, so tell the person what happened, not that they declined. approved with reason ' +
+          'says which; ended is not a decline. approved with reason ' +
           'not_required means the publisher\'s policy allowed the purchase and the person was never asked; ' +
           'approved without a reason means the person approved it. Only approved means approved: treat ' +
           'any other outcome, including one not listed here, as not approved. It reads ' +
@@ -576,6 +582,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       {
         name: 'cancel_purchase',
         title: 'Cancels a purchase request.',
+        annotations: { readOnlyHint: false, destructiveHint: true },
         description: 'Cancel a pending purchase request. Only works for purchases not yet executed.',
         inputSchema: {
           type: 'object',

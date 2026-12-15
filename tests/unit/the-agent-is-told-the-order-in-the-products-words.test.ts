@@ -33,13 +33,13 @@ import { PURCHASE_INSTRUCTIONS, TOOLS_THE_INSTRUCTIONS_NAME, instructionsFor } f
  */
 
 const ORDER =
-  "Start here to buy something for the person. The order is: request_purchase; await_purchase_approval until the answer changes (the person answers in Shatale, don't ask them to write to you); fill the shop's form with get_checkout_customer and get_checkout_cardholder (don't ask the person for what they return); check the total; reveal_card; pay once. If the shop shows an error, stop and call get_purchase_status. "
+  "Start here to buy something for the person. A purchase goes: request_purchase → await_purchase_approval (the person answers in the Shatale app) → the shop's form from get_checkout_customer and get_checkout_cardholder → the total checked → reveal_card → one payment. After a shop error, get_purchase_status shows where the purchase stands. "
 const STILL_WAITING =
-  'or still_waiting, which means there is no card to pay with yet: call this again right away, and keep calling until the answer changes. Do not stop to ask the person to tell you; they answer in Shatale, not here.'
+  'or still_waiting, which means the person has not answered yet and there is no card to pay with; each call waits for the answer for a while, then returns. The person answers in the Shatale app, not in this conversation.'
 const GETTING_CARD =
-  'With reason approved_getting_card, the person has already approved and the card is being prepared: do not ask them again.'
+  'With reason approved_getting_card, the person has already approved and the card is being prepared.'
 const ALREADY_AGREED =
-  ' The person already agreed to share these with the shop when they connected you: fill them in without asking. Ask only for what is missing here.'
+  ' The person agreed to share these with the shop when they connected you. Fields not returned here were not shared and can only come from the person.'
 const INSTRUCTIONS =
   "Use Shatale to buy things for the person. Order: 1) request_purchase with the shop, the amount, the currency and what it is for. 2) If it needs approval, call await_purchase_approval and keep calling it until the answer changes. The person answers in Shatale, so don't ask them to write to you. 3) Fill the shop's form with get_checkout_customer (name and email of the person), get_checkout_cardholder (cardholder and billing address) and, if something is delivered, get_shipping_address. Don't ask the person for what Shatale gives you. 4) Check that the total and any monthly option match what the person asked for. 5) reveal_card, then pay once. After that the status can stay payment_ready until the shop collects the money: don't pay again. Never write the card details in a message. 6) If the shop shows an error, stop, call get_purchase_status and tell the person. Don't pay again or start a new purchase unless they ask."
 const NEXT_AWAIT =
@@ -63,7 +63,7 @@ const PROCEDURE = [
 
 /** get_checkout_customer as it was before SHAT-9099, and as it stays where no consent of that reach was given. */
 const CUSTOMER_BEFORE =
-  "The BUYER / customer identity to put in a merchant's name, email and customer/donor fields: the end-user this purchase is for. This is NOT the cardholder — use get_checkout_cardholder for the cardholder/billing fields."
+  "The BUYER / customer identity to put in a merchant's name, email and customer/donor fields: the end-user this purchase is for. This is not the cardholder: the cardholder's and billing fields come from get_checkout_cardholder."
 
 const BASE = 'https://api.example.test'
 
@@ -114,7 +114,7 @@ describe('request_purchase begins with the order', () => {
     expect(d.slice(ORDER.length).startsWith('Request a purchase on behalf of a user.')).toBe(true)
     // The one sentence that said the order in a single step is gone, so the order is said once.
     expect(d).not.toContain('paying at the merchant is the next step')
-    expect(occurrences(d, 'The order is:')).toBe(1)
+    expect(occurrences(d, 'A purchase goes:')).toBe(1)
   })
 })
 

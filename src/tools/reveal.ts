@@ -82,12 +82,13 @@ export function createRevealTools(client: ShataleClient, options: { hosted?: boo
       {
         name: 'reveal_card',
         title: 'Reveals the purchase card so the payment can be completed.',
+        annotations: { readOnlyHint: false, destructiveHint: true },
         description:
           'Reveal the card credentials (number, expiry, CVV) of the Shatale card issued for THIS ' +
           'purchase, so the agent can complete a merchant checkout that has no out-of-band path. ' +
           'Only the card WE issued for this purchase is ever returned — a customer\'s own instrument ' +
-          'is not available here and is stripped from any other response. Use get_checkout_cardholder ' +
-          'and get_checkout_customer for the identity fields; this tool is only for the card fields. ' +
+          'is not available here and is stripped from any other response. Returns the card fields only; ' +
+          'identity fields come from get_checkout_cardholder and get_checkout_customer. ' +
           'Every successful reveal is recorded in the credential access log.',
         inputSchema: {
           type: 'object',

@@ -72,10 +72,16 @@ export interface ToolDefinition {
    * SHAT-8729. readOnlyHint: true lets a client call the tool WITHOUT asking the person first, so it is
    * set only where the tool changes nothing AND its answer carries no card number, secret, personal
    * data or store credentials. The approved list is pinned by
-   * tests/unit/read-only-hint-only-where-approved.test.ts; a tool absent from it carries no hint.
+   * tests/unit/read-only-hint-only-where-approved.test.ts.
+   *
+   * SHAT-9253. EVERY tool states both: readOnlyHint, and — where it is false — destructiveHint, true only for a tool
+   * that changes data (creates, cancels, approves, reveals a card for good). A read that carries personal data or a
+   * secret is readOnlyHint: false (the person is asked, SHAT-8729) and destructiveHint: false (it changes nothing).
+   * Pinned by tests/unit/every-tool-says-whether-it-changes-anything.test.ts.
    */
   annotations?: {
     readOnlyHint?: boolean
+    destructiveHint?: boolean
   }
 }
 
