@@ -5,6 +5,8 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+
+## [2.3.0] — 2026-12-15
 - **The hosted server names the scopes a client asks for.** `/.well-known/oauth-protected-resource` now carries
   `scopes_supported`: `purchases:write`, `agents:read`, `credentials:write`, `agent_subscriptions:read` — the same
   words the authorization server lists, in its order. A client built on the MCP TypeScript SDK takes the scope of its
