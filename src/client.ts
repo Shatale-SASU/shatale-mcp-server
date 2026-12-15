@@ -3,6 +3,7 @@ import type { PurchaseInput, CredentialInput, SandboxAuthInput } from './types.j
 import { VERSION as CLIENT_VERSION } from './version.js'
 import { mapHttpError, extractRequestId, extractForwardedCode, extractPersonMessage, forwardedRefusal, extractShippingAddressCode, extractOpenUrlAction, extractCheckoutIdentityCode, SHIPPING_ADDRESS_404, CHECKOUT_IDENTITY_404, CHECKOUT_IDENTITY_NOT_FOUND_FIX_SUFFIX, SHIPPING_NOT_REQUIRED, SHIPPING_ADDRESS_UNRECOGNISED, ShataleApiError, BUILT_IN_MCC_NOTE, type RequestAddressing, type KeyKind } from './errors.js'
 import { redactPurchaseCard } from './redact.js'
+import { toMinorUnits, normaliseCurrency } from './minor-unit.js'
 import { forLog } from './log-value.js'
 import { personQuery } from './person-scope.js'
 import { challengeFromApi, type AuthChallenge } from './hosted/challenge.js'
@@ -113,7 +114,15 @@ export function toPurchaseWireBody(
   input: PurchaseInput,
   generateIdempotencyKey: boolean,
 ): Record<string, unknown> {
-  const amountCents = Math.round(Number(input.amount) * 100)
+  // SHAT-9284: in the currency's minor unit (JPY 5790 → 5790, BHD 1.234 → 1234, EUR 12.34 → 1234), not ×100 for
+  // every currency. request_purchase refuses such an amount before it gets here; this refusal is for any other caller,
+  // so that no path rounds an amount the agent did not mean. For a two-decimal currency the figure — and so the
+  // derived idempotency key — is the one the ×100 rule gave.
+  const minor = toMinorUnits(Number(input.amount), input.currency)
+  if (!minor.ok) {
+    throw new Error(`amount ${input.amount} cannot be expressed in the minor unit of ${normaliseCurrency(input.currency)}`)
+  }
+  const amountCents = minor.minor
   const body: Record<string, unknown> = {
     publisher_user_id: input.publisher_user_id,
     agent_id: input.agent_id,
