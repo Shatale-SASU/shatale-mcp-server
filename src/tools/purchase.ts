@@ -4,15 +4,19 @@ import type { ToolModule } from '../types.js'
 import { jsonResult, textResult } from '../types.js'
 import { errorResult } from '../errors.js'
 import { requireId, personIdSchema } from '../validate.js'
+import { normaliseCurrency, toMinorUnits, maxPurchaseAmountMajor, MAX_PURCHASE_AMOUNT_MINOR } from '../minor-unit.js'
 import { readPerson, markServedWithoutPerson, PUBLISHER_USER_ID_PROPERTY } from '../person-scope.js'
+
+const CURRENCY_MUST_BE_ISO = 'currency must be a 3-letter ISO code'
 
 // F-003: Zod input validation schemas
 const requestPurchaseSchema = z.object({
   publisher_user_id: personIdSchema,
   agent_id: z.string().min(1, 'agent_id is required'),
   merchant: z.string().min(1, 'merchant is required'),
-  amount: z.number().positive('amount must be positive').max(100_000, 'amount exceeds maximum (100,000)'),
-  currency: z.string().length(3, 'currency must be a 3-letter ISO code').default('EUR'),
+  // The upper bound and the decimals depend on the currency, so they are checked below, on the whole object.
+  amount: z.number().finite().positive('amount must be positive'),
+  currency: z.string().length(3, CURRENCY_MUST_BE_ISO).default('EUR'),
   description: z.string().min(1, 'description is required'),
   user_hint: z.object({
     email: z.string().email().optional(),
@@ -23,6 +27,47 @@ const requestPurchaseSchema = z.object({
   idempotency_key: z.string().optional(),
   requires_shipping: z.boolean().optional(),
 })
+
+/**
+ * SHAT-9284 PLACEHOLDER — the sentence for an amount with more decimals than its currency has is the product
+ * owner's to write; this one stands until it is given. It goes out in the usual "Invalid input: amount: …" shape.
+ */
+export const AMOUNT_TOO_MANY_DECIMALS_PLACEHOLDER = (currency: string, exponent: number): string =>
+  `amount has more decimal places than ${currency} allows (${exponent})`
+
+/**
+ * SHAT-9284. The amount, read in its currency's minor unit, BEFORE anything is sent: more decimals than the currency
+ * has is refused (not rounded), and the bound is the API's — 100,000,000 minor units — named in major units of the
+ * currency, in the sentence the 100,000 bound always used.
+ */
+function checkAmountInItsCurrency(value: { amount?: unknown; currency?: unknown }, ctx: z.RefinementCtx): void {
+  if (typeof value.amount !== 'number' || !(value.amount > 0) || typeof value.currency !== 'string') return
+  const currency = normaliseCurrency(value.currency)
+  const minor = toMinorUnits(value.amount, currency)
+  if (!minor.ok && minor.reason === 'unknown_currency') {
+    // A code whose minor unit is not known is refused, never read as two decimals. The sentence is the one a code of
+    // the wrong length already gets: such a code is not an ISO code this server knows.
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['currency'], message: CURRENCY_MUST_BE_ISO })
+    return
+  }
+  if (!minor.ok) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['amount'],
+      message: AMOUNT_TOO_MANY_DECIMALS_PLACEHOLDER(currency, minor.exponent),
+    })
+    return
+  }
+  if (minor.minor > MAX_PURCHASE_AMOUNT_MINOR) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['amount'],
+      message: `amount exceeds maximum (${maxPurchaseAmountMajor(minor.exponent).toLocaleString('en-US')} ${currency})`,
+    })
+  }
+}
+
+const checkedRequestPurchaseSchema = requestPurchaseSchema.superRefine(checkAmountInItsCurrency)
 
 // redactPurchaseCard moved to src/redact.ts and is now applied inside ShataleClient.request, so the
 // guarantee is the client's rather than four call sites'. Re-exported here because the tests and
@@ -439,7 +484,9 @@ export interface PurchaseToolOptions {
 
 // The same purchase without the two fields the grant decides. Derived from the one schema, so a
 // rule added to an amount or a currency cannot hold on one server and not on the other.
-const hostedRequestPurchaseSchema = requestPurchaseSchema.omit({ publisher_user_id: true, agent_id: true })
+const hostedRequestPurchaseSchema = requestPurchaseSchema
+  .omit({ publisher_user_id: true, agent_id: true })
+  .superRefine(checkAmountInItsCurrency)
 
 export function createPurchaseTools(client: ShataleClient, options: PurchaseToolOptions): ToolModule {
   const hosted = options.hosted === true
@@ -599,7 +646,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
         // F-003: Validate input with zod
         const parsed = hosted
           ? hostedRequestPurchaseSchema.safeParse(args)
-          : requestPurchaseSchema.safeParse(args)
+          : checkedRequestPurchaseSchema.safeParse(args)
         if (!parsed.success) {
           return textResult(`Invalid input: ${parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join(', ')}`, true)
         }
