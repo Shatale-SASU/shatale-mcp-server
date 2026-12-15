@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "shatale",
+  "version": "1.0.0",
+  "description": "Let Hermes buy for you through your Shatale account: it requests a purchase, waits for your approval in Shatale when you asked for one, and pays with a single-use card Shatale issues for that purchase, within the limits you set.",
+  "author": {
+    "name": "Shatale",
+    "url": "https://shatale.com"
+  },
+  "homepage": "https://shatale.com",
+  "repository": "https://github.com/Shatale-SASU/shatale-mcp-server",
+  "license": "MIT",
+  "keywords": ["payments", "purchases", "virtual card", "spending limits", "approvals", "mcp"],
+  "extensions": {
+    "com.nousresearch.hermes": {
+      "servers": {
+        "shatale": {
+          "trust": "untrusted"
+        }
+      }
+    }
+  }
+}
