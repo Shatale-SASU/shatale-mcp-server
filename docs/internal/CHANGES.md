@@ -5,6 +5,10 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A revealed card comes with: never write its details in a message or a note.** The `next_step` beside the card
+  revealed by `reveal_card` now opens with "Never write the card number, expiry date or CVC in your messages or notes;
+  type them only into the shop's payment form.", before the step about saving the card. The Hermes example says the
+  same to the operator. (SHAT-9319)
 - **Untick the save-card box first.** The note that comes with a revealed card now tells the agent to untick any
   option to save the card or its details before choosing a country or filling in the address, not only before paying:
   on some checkouts changing the country hides that option while it stays ticked.
