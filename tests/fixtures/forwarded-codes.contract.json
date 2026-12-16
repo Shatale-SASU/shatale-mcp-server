@@ -11,6 +11,8 @@
     "captcha_misconfigured",
     "captcha_missing",
     "captcha_unavailable",
+    "card_reveal_held_by_staff",
+    "card_reveal_in_progress",
     "card_reveal_limit_reached",
     "card_reveal_spend_seen",
     "card_reveal_window_closed",
