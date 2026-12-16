@@ -59,8 +59,8 @@ const REVEALED_CARD_FIELDS = ['pan', 'cvv', 'exp_month', 'exp_year', 'last4'] as
  * on this server has nothing but this sentence, so it comes with the card, on both roads (stdio and hosted
  * build this answer in this one handler). The card's own five fields are unchanged; this key is beside them.
  *
- * 🔴 SHAT-9319 [PAN] — the FIRST sentence: never write the card's details in a message or a note. On the live run of
- * 16.12.2026 an agent wrote the expiry date and the CVC into its own chat after the reveal. Product copy, byte for byte.
+ * 🔴 SHAT-9319 [PAN] — the FIRST sentence: an agent must not repeat the card's details in its own messages or notes.
+ * Product copy, byte for byte.
  */
 export const NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED =
   "Never write the card number, expiry date or CVC in your messages or notes; type them only into the shop's payment form. " +

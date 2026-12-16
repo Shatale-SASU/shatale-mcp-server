@@ -28,8 +28,8 @@ it('the instruction comes first, before the country and the address — not only
   expect(DONT_LET_IT_BE_SAVED).not.toContain('Before you pay')
 })
 
-// SHAT-9319 [PAN]: on the live run of 16.12.2026 an agent wrote the expiry date and the CVC into its chat after the
-// reveal. The answer now OPENS with the ban, before the saving step. Product copy, 16.12.2026, byte for byte.
+// SHAT-9319 [PAN]: an agent must not repeat the card's details in its own messages or notes, so the answer OPENS with
+// the ban, before the saving step. Product copy, byte for byte.
 it('the answer opens with: never write the card details in a message or a note', () => {
   expect(DONT_LET_IT_BE_SAVED.startsWith("Never write the card number, expiry date or CVC in your messages or notes; type them only into the shop's payment form. Do this first,")).toBe(true)
 })
