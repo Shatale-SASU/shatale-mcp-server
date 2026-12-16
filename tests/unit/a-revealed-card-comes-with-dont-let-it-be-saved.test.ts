@@ -16,6 +16,7 @@ import { ShataleClient } from '../../src/client.js'
  * the words. Product copy, 11.12.2026 (second wording: «a payment service», not «a wallet»); first step since 16.12.2026 (SHAT-9194).
  */
 const DONT_LET_IT_BE_SAVED =
+  "Never write the card number, expiry date or CVC in your messages or notes; type them only into the shop's payment form. " +
   'Do this first, before you choose a country or fill in the address: untick any option to save the card or your ' +
   'details with the shop or a payment service (for example "Save my information with Link"). Changing the country ' +
   'can hide that option while it stays ticked. If you can\'t untick it, don\'t pay: tell the person what stopped you.'
@@ -23,8 +24,14 @@ const DONT_LET_IT_BE_SAVED =
 // SHAT-9194: «Before you pay» came too late. On a Stripe page the save box vanishes, still ticked, when the country
 // changes (stand run, 13.12) — so the instruction is now the FIRST step. Product copy, 16.12.2026, byte for byte.
 it('the instruction comes first, before the country and the address — not only before paying', () => {
-  expect(DONT_LET_IT_BE_SAVED.startsWith('Do this first, before you choose a country or fill in the address:')).toBe(true)
+  expect(DONT_LET_IT_BE_SAVED).toContain('Do this first, before you choose a country or fill in the address:')
   expect(DONT_LET_IT_BE_SAVED).not.toContain('Before you pay')
+})
+
+// SHAT-9319 [PAN]: on the live run of 16.12.2026 an agent wrote the expiry date and the CVC into its chat after the
+// reveal. The answer now OPENS with the ban, before the saving step. Product copy, 16.12.2026, byte for byte.
+it('the answer opens with: never write the card details in a message or a note', () => {
+  expect(DONT_LET_IT_BE_SAVED.startsWith("Never write the card number, expiry date or CVC in your messages or notes; type them only into the shop's payment form. Do this first,")).toBe(true)
 })
 
 const BASE = 'https://api.example.test'

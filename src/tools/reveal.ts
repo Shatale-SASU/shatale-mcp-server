@@ -58,8 +58,12 @@ const REVEALED_CARD_FIELDS = ['pan', 'cvv', 'exp_month', 'exp_year', 'last4'] as
  * the next payment needs no reveal and no person's yes. The concierge guards this in its own browser code; an agent
  * on this server has nothing but this sentence, so it comes with the card, on both roads (stdio and hosted
  * build this answer in this one handler). The card's own five fields are unchanged; this key is beside them.
+ *
+ * 🔴 SHAT-9319 [PAN] — the FIRST sentence: never write the card's details in a message or a note. On the live run of
+ * 16.12.2026 an agent wrote the expiry date and the CVC into its own chat after the reveal. Product copy, byte for byte.
  */
 export const NEXT_STEP_DONT_LET_THE_CARD_BE_SAVED =
+  "Never write the card number, expiry date or CVC in your messages or notes; type them only into the shop's payment form. " +
   'Do this first, before you choose a country or fill in the address: untick any option to save the card or your ' +
   'details with the shop or a payment service (for example "Save my information with Link"). Changing the country ' +
   'can hide that option while it stays ticked. If you can\'t untick it, don\'t pay: tell the person what stopped you.'
