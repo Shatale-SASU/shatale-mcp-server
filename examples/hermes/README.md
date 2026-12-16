@@ -61,6 +61,10 @@ hermes skills install Shatale-SASU/shatale-mcp-server/examples/hermes/skills/sha
 
 Hermes skills guide: https://hermes-agent.nousresearch.com/docs/user-guide/features/skills#4-direct-github-skills-github
 
+## Card details
+
+Shatale's card details are only for the shop's payment form. If Hermes ever writes them in the chat, write to support@shatale.com.
+
 ## 2. Ask Hermes to make a purchase
 
 Ask, for example: "Create a test agent and a test buyer in the Shatale sandbox, then buy a 20 EUR item at example.com and show me the result."
