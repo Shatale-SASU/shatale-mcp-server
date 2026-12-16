@@ -156,6 +156,30 @@ const FORWARDED_CODES: Record<string, { message: string; suggested_fix: string }
       "person this service can no longer buy through Shatale, and that nothing is wrong with their own " +
       'account or card.',
   },
+  // SHAT-9299/SHAT-9306 (409 on GET /v1/purchases/{id}/card-credentials). The API counts the card's reveals per
+  // purchase — the first and up to three more, within 30 minutes of the first, each after a live issuer check.
+  // Without these entries the agent saw the generic 409 envelope, which ends in «then retry» — the repeat these
+  // refusals exist to stop. Words: the product owner's, 15.12.2026.
+  card_reveal_limit_reached: {
+    message: "This purchase's card has already been handed out the maximum number of times, so it is not handed out again.",
+    suggested_fix:
+      "Do not retry. Tell the person the card for this purchase can't be given again; if they still want it, " +
+      'cancel this purchase and request a new one.',
+  },
+  card_reveal_window_closed: {
+    message:
+      'The card for this purchase can only be handed out again within 30 minutes of the first time, and that ' +
+      'time has passed.',
+    suggested_fix:
+      "Do not retry. Tell the person the card for this purchase can't be given again; if they still want it, " +
+      'cancel this purchase and request a new one.',
+  },
+  card_reveal_spend_seen: {
+    message: "This purchase's card may already have been used to pay, so it is not handed out again.",
+    suggested_fix:
+      'Do not pay again. Call get_purchase_status to see whether the payment went through, and tell the person ' +
+      'what it says.',
+  },
   sandbox_no_pan: {
     message: 'A sandbox purchase does not reveal a PAN.',
     suggested_fix:

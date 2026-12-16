@@ -99,6 +99,9 @@
   "forwarded": [
     "agent_not_found",
     "cancel_refused_money_in_flight",
+    "card_reveal_limit_reached",
+    "card_reveal_spend_seen",
+    "card_reveal_window_closed",
     "currency_mismatch_hold_stands",
     "currency_mismatch_purchase_canceled",
     "page_currency_not_convertible",
