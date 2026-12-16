@@ -180,6 +180,20 @@ const FORWARDED_CODES: Record<string, { message: string; suggested_fix: string }
       'Do not pay again. Call get_purchase_status to see whether the payment went through, and tell the person ' +
       'what it says.',
   },
+  // SHAT-9309 (409 on the same door). The card is being handed out to another request right now — the loser of a
+  // race of two first reveals is refused before the issuer is asked; and a card Shatale has taken out of use.
+  card_reveal_in_progress: {
+    message: "Another request is getting this purchase's card right now, so this request did not get it.",
+    suggested_fix:
+      'Do not retry right away. Wait a moment, then call get_purchase_status; if the purchase still needs paying, ' +
+      'ask for the card again.',
+  },
+  card_reveal_held_by_staff: {
+    message: "Shatale has taken this purchase's card out of use, so it is not handed out.",
+    suggested_fix:
+      "Do not retry and do not pay another way. Tell the person this purchase can't be paid right now; they can see " +
+      'it in the Shatale app.',
+  },
   sandbox_no_pan: {
     message: 'A sandbox purchase does not reveal a PAN.',
     suggested_fix:

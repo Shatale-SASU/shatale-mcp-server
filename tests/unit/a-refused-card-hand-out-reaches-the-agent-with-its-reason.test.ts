@@ -60,6 +60,19 @@ describe('a refused card hand-out reaches the agent with its reason', () => {
       'Do not pay again. Call get_purchase_status to see whether the payment went through, and tell the person ' +
         'what it says.',
     ],
+    // SHAT-9309: two more refusals of the same door.
+    [
+      'card_reveal_in_progress',
+      "Another request is getting this purchase's card right now, so this request did not get it.",
+      'Do not retry right away. Wait a moment, then call get_purchase_status; if the purchase still needs paying, ' +
+        'ask for the card again.',
+    ],
+    [
+      'card_reveal_held_by_staff',
+      "Shatale has taken this purchase's card out of use, so it is not handed out.",
+      "Do not retry and do not pay another way. Tell the person this purchase can't be paid right now; they can see " +
+        'it in the Shatale app.',
+    ],
   ]
 
   for (const [code, message, fix] of CASES) {
