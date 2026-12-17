@@ -17,9 +17,34 @@ set -euo pipefail
 OUT="${1:?usage: $0 <empty directory outside the repository>}"
 OPENSSL="${OPENSSL:-openssl}"
 
-if git -C "$(dirname "$0")" rev-parse --show-toplevel >/dev/null 2>&1; then
-  REPO="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
-  case "$(cd "$(dirname "$OUT")" 2>/dev/null && pwd)/$(basename "$OUT")" in
+# Where `mkdir -p "$OUT"` will really put the key: the NEAREST EXISTING ANCESTOR of OUT resolved
+# through symlinks (cd -P / pwd -P; GNU `realpath -m` is not on macOS), then the part that does not
+# exist yet, as written. Resolving only OUT's parent let a target whose parent did not exist yet
+# through, and mkdir then made it inside the tree. Fails when it cannot tell: a `..` after a
+# directory that does not exist yet (mkdir creates that directory, then climbs out of it, so the
+# text says nothing about where it lands), or an ancestor that is not a directory.
+where_mkdir_puts() {
+  local p="$1" tail="" part
+  while [ ! -e "$p" ] && [ ! -L "$p" ]; do
+    part="$(basename "$p")"
+    [ "$part" = ".." ] && return 1
+    tail="$part${tail:+/$tail}"
+    p="$(dirname "$p")"
+  done
+  p="$(cd -P "$p" 2>/dev/null && pwd -P)" || return 1
+  printf '%s%s\n' "${p%/}" "${tail:+/$tail}"
+}
+# Compared case-blind: macOS volumes are case-insensitive and `pwd -P` keeps the case as typed, so
+# /users/... reaches the same tree as /Users/... On a case-sensitive disk this can only refuse more.
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+if REPO="$(git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null)"; then
+  REPO="$(lower "$(cd -P "$REPO" && pwd -P)")"
+  TARGET="$(where_mkdir_puts "$OUT")" || {
+    echo "refusing: cannot tell where $OUT would be made (a '..' after a directory that does not exist yet, or an ancestor that is not a directory)" >&2
+    exit 2
+  }
+  case "$(lower "$TARGET")" in
     "$REPO"|"$REPO"/*) echo "refusing: $OUT is inside the repository; a key must never be committable" >&2; exit 2 ;;
   esac
 fi

@@ -38,6 +38,17 @@ matching private key in CI. The person who can change DNS and repository secrets
 Rotating the key: make a new one, replace the TXT record, and remove the old one. A stale record left on the apex is
 tried first and makes the login fail.
 
+## Before the first publication: release the npm package with the new `mcpName`
+
+The registry checks the npm package it lists: the version `server.json` names must already be on npm, and its
+`package.json` there must carry `"mcpName": "com.shatale/shatale-mcp-server"`. 2.3.1 and older carry the old
+`io.github.Shatale-SASU/...` name, and the registry refuses them for `com.shatale`. So, in this order:
+
+1. The release owner releases the next version to npm from main, as any release (`publish.yml`), with this
+   `mcpName` in `package.json` and that same version in `server.json`.
+2. Check that npm serves it: `npm view shatale-mcp-server@<version> mcpName` prints `com.shatale/shatale-mcp-server`.
+3. Only then publish to the registry (next section). Published earlier, the entry is refused.
+
 ## Every release
 
 The workflow `.github/workflows/publish-mcp-registry.yml` runs by itself after a release has published to npm
@@ -51,5 +62,5 @@ The workflow `.github/workflows/publish-mcp-registry.yml` runs by itself after a
 By hand (first publication, or after a registry reset): Actions → «Publish to the official MCP Registry» → Run,
 `publish_tag` = a tag whose version is already on npm.
 
-⚠️ The first publication needs an npm release that carries `mcpName: com.shatale/shatale-mcp-server`. 2.3.1 and
-older carry the old `io.github.Shatale-SASU/...` name, and the registry refuses them for `com.shatale`.
+⚠️ The first publication waits for the npm release in the section above: `publish_tag` must be that release's tag,
+not 2.3.1 or older.
