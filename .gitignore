@@ -3,6 +3,10 @@ dist/
 *.tsbuildinfo
 .env
 
+# The MCP Registry signing key (scripts/mcp-registry-dns-key.sh): never committable, even if made here
+*.pem
+private-key.hex
+
 # Local agent/tooling artifacts — never publish to this public repo
 .claude-flow/
 memory/
