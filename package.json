@@ -1,6 +1,6 @@
 {
   "name": "shatale-mcp-server",
-  "mcpName": "io.github.Shatale-SASU/shatale-mcp-server",
+  "mcpName": "com.shatale/shatale-mcp-server",
   "version": "2.3.1",
   "files": [
     "dist/**/*.js",
