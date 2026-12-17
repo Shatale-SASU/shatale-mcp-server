@@ -73,9 +73,10 @@ History before 2.1.2 is in git history (the former CHANGELOG.md).
 - **A purchase refused because the agent's own card is busy says what to do.** When `request_purchase` is answered
   `blocked` with `block_reason` `agent_card_busy` (the agent's own card is held by an earlier purchase of the agent
   that has not finished, or is resting; nothing was held on the person's card), the answer carries `next_step`. With
-  `blocking_purchase_id` it says: "Your own card is busy with your earlier purchase {id}, which has not finished.
-  Finish it, or cancel it with cancel_purchase and that purchase_id, then call request_purchase again with the same
-  details — this purchase resumes. No money was held." Without it: "Your own card is resting and cannot be used for a
+  `blocking_purchase_id` it says: "All of your cards are busy with your earlier purchases that haven't finished yet.
+  Wait until one of them finishes (check with get_purchase_status), then request this purchase again. No money was held
+  for this one." (an agent may now hold up to three cards, so the text no longer speaks of one card or names the id; the
+  id stays in the `blocking_purchase_id` field). Without it: "Your own card is resting and cannot be used for a
   new purchase right now. Call request_purchase again later with the same details — this purchase resumes. No money
   was held." The id is put into the sentence only when it has the shape of a purchase id. A `next_step` the API wrote
   is kept; no other block reason gets one. `tests/fixtures/api/mcp_wire_responses.json` is the API's new copy.

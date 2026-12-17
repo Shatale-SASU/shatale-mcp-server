@@ -209,9 +209,8 @@ export const AWAIT_APPROVED_GETTING_CARD_SENTENCE =
 export function nextStepAgentCardBusy(blockingPurchaseId: unknown): string {
   if (typeof blockingPurchaseId === 'string' && PURCHASE_ID_SHAPE.test(blockingPurchaseId)) {
     return (
-      `Your own card is busy with your earlier purchase ${blockingPurchaseId}, which has not finished. Finish it, or ` +
-      'cancel it with cancel_purchase and that purchase_id, then call request_purchase again with the same details — ' +
-      'this purchase resumes. No money was held.'
+      "All of your cards are busy with your earlier purchases that haven't finished yet. Wait until one of them " +
+      'finishes (check with get_purchase_status), then request this purchase again. No money was held for this one.'
     )
   }
   return NEXT_STEP_AGENT_CARD_RESTING
