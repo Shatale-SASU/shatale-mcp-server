@@ -5,6 +5,11 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A purchase waiting for the person ends the agent's turn when its app does not wait.** On the hosted server the
+  API now says whether the person's app keeps waiting in its own turn. When it does not, `request_purchase` answers
+  a purchase waiting for approval with a `next_step` that has the agent ask the person to approve it in the Shatale
+  app, end its turn, and check `get_purchase_status` in the next one; on a second purchase at a shop the reason comes
+  first. Apps that wait in their turn, and calls with an API key, are unchanged. (SHAT-9472)
 - **The hosted checkout reads no longer warn of a refusal they could never avoid.** In the hosted server the
   person comes from the sign-in, so `get_checkout_cardholder` and `get_checkout_customer` are always called without
   `publisher_user_id`. They no longer carry the `checkout_identity_without_person` deprecation there; with an API key
