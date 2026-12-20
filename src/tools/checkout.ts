@@ -68,8 +68,12 @@ export const CHECKOUT_IDENTITY_WITHOUT_PERSON_DEPRECATION =
   'DEPRECATED: pass the publisher_user_id the purchase was requested for. Without it the API can ' +
   'check only the publisher, not the person, and a future release will refuse the call.'
 
-function withPersonNotice(result: ToolCallResult, person: string | undefined): ToolCallResult {
-  if (person === undefined) {
+// SHAT-9471: never in the hosted server. There the person IS the grant's (the API takes them from the token) and
+// the roster refuses the field, so `person` is always undefined — a deprecation there promised every external
+// platform (Hermes, OpenClaw, Grok…) a refusal they could never avoid. Same rule as person-scope.ts
+// markServedWithoutPerson.
+function withPersonNotice(result: ToolCallResult, person: string | undefined, hosted: boolean): ToolCallResult {
+  if (person === undefined && !hosted) {
     result._meta = {
       deprecation: { code: 'checkout_identity_without_person', message: CHECKOUT_IDENTITY_WITHOUT_PERSON_DEPRECATION },
     }
@@ -272,6 +276,7 @@ export function createCheckoutTools(client: ShataleClient, options: { hosted?: b
               _note: 'Cardholder/billing identity only. Card number/expiry/CVV are entered out-of-band, not returned here.',
             }),
             got.person,
+            hosted,
           )
         } catch (err) {
           return errorResult(err, 'checkout_cardholder_failed')
@@ -292,6 +297,7 @@ export function createCheckoutTools(client: ShataleClient, options: { hosted?: b
               merchant_customer_identity: customer.fields,
             }),
             got.person,
+            hosted,
           )
         } catch (err) {
           return errorResult(err, 'checkout_customer_failed')
