@@ -5,6 +5,10 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **The hosted checkout reads no longer warn of a refusal they could never avoid.** In the hosted server the
+  person comes from the sign-in, so `get_checkout_cardholder` and `get_checkout_customer` are always called without
+  `publisher_user_id`. They no longer carry the `checkout_identity_without_person` deprecation there; with an API key
+  the call without the person still carries it. (SHAT-9471)
 - **Two more card hand-out refusals say why.** When another request is getting the same purchase's card at that
   moment, or Shatale has taken the card out of use, the agent now gets that reason and what to do next, instead of
   the generic conflict that ended in "retry".
