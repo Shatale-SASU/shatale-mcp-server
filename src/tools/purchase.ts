@@ -166,7 +166,43 @@ export function withSecondPurchaseAtShopNoted(result: unknown): unknown {
   if (result === null || typeof result !== 'object' || Array.isArray(result)) return result
   const r = result as Record<string, unknown>
   if (r.status !== 'pending_approval' || r.second_purchase_at_shop !== true || 'note' in r) return result
+  // SHAT-9472: an app that ends its turn on pending_approval is told the reason in next_step itself
+  // (SECOND_PURCHASE_AT_SHOP_REASON); this note tells it to wait with await_purchase_approval, which it must not do.
+  if (endsTurnOnPending(r)) return result
   return { ...r, note: SECOND_PURCHASE_AT_SHOP_NOTE }
+}
+
+/**
+ * SHAT-9472. Whether the app holding a person's token ends its turn on pending_approval:
+ * the API's ends_turn_on_pending, TRUE unless staff marked the app waits_in_turn (Hermes, OpenClaw). Present only on an
+ * answer to a person's token (the hosted road); on a publisher's key it is absent and nothing changes.
+ */
+function endsTurnOnPending(r: Record<string, unknown>): boolean {
+  return r.ends_turn_on_pending === true
+}
+
+/**
+ * SHAT-9472 — the product's words, byte for byte. The next step of an app that ends its turn on
+ * pending_approval: tell the person, end the turn, read the status in the next one. The main thing first: one external
+ * platform (xAI) cuts a tool's text at about 260 characters.
+ */
+export function nextStepEndTurnOnPending(purchaseId: string): string {
+  return (
+    "Waiting for the person's approval. End your turn now and tell the person: \"Please approve this purchase in the " +
+    'Shatale app." Do not wait or retry in this turn. In your next turn, call get_purchase_status with purchase_id ' +
+    `${purchaseId}; continue only if it is approved.`
+  )
+}
+
+/**
+ * SHAT-9472 — the product's words, byte for byte. The reason of a second purchase at a shop, the
+ * FIRST sentence before nextStepEndTurnOnPending, only when the answer says second_purchase_at_shop.
+ */
+export function secondPurchaseAtShopReason(shopName: string): string {
+  return (
+    `This is the person's second purchase at ${shopName}, so Shatale asks them to approve it, whatever the amount. ` +
+    'Tell them this reason.'
+  )
 }
 
 /**
@@ -427,10 +463,18 @@ function leavesAPayStep(purchase: unknown): boolean {
  * the conditional pay step, unless the answer takes it away (leavesAPayStep); nothing otherwise. An idempotent replay
  * gets the same conditional text — that is what the condition is for. A `next_step` the API wrote itself is kept.
  */
-export function withRequestNextStep(result: unknown): unknown {
+export function withRequestNextStep(result: unknown, shopName?: string): unknown {
   if (result === null || typeof result !== 'object' || Array.isArray(result)) return result
   const r = result as Record<string, unknown>
   if ('next_step' in r) return result
+  if (r.status === 'pending_approval' && endsTurnOnPending(r) && typeof r.purchase_id === 'string') {
+    // SHAT-9472: the reason first, only for a second purchase at a shop with a shop to name; else the step alone.
+    const reason =
+      r.second_purchase_at_shop === true && typeof shopName === 'string' && shopName.trim() !== ''
+        ? secondPurchaseAtShopReason(shopName.trim()) + ' '
+        : ''
+    return { ...r, next_step: reason + nextStepEndTurnOnPending(r.purchase_id) }
+  }
   if (r.status === 'pending_approval') return { ...r, next_step: NEXT_STEP_AWAIT_APPROVAL }
   if (r.status === 'blocked' && r.block_reason === 'agent_card_busy') {
     return { ...r, next_step: nextStepAgentCardBusy(r.blocking_purchase_id) }
@@ -705,7 +749,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
             requires_shipping: input.requires_shipping,
           })
           // PCI: never surface raw PAN/CVV into the agent context.
-          return jsonResult(withRequestNextStep(withSecondPurchaseAtShopNoted(result)))
+          return jsonResult(withRequestNextStep(withSecondPurchaseAtShopNoted(result), input.merchant))
         } catch (err) {
           return errorResult(err, 'purchase_failed')
         }
