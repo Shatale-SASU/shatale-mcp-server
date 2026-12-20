@@ -97,3 +97,23 @@ describe('checkout identity tools', () => {
     expect(cust.isError).toBe(true)
   })
 })
+
+// SHAT-9471: in the hosted server the person is the grant's and the roster refuses publisher_user_id, so the call
+// always comes without it. It must not carry the deprecation that promises «a future release will refuse the
+// call»: that refusal would break checkout for every external platform. Outside hosted the 1.3.0-shaped call
+// still carries it (control). Mutant «withPersonNotice ignores hosted» is red on the first case.
+describe('SHAT-9471: the hosted checkout reads carry no deprecation', () => {
+  for (const name of ['get_checkout_cardholder', 'get_checkout_customer'] as const) {
+    test(`${name}: hosted, without publisher_user_id — served, no deprecation`, async () => {
+      const mod = createCheckoutTools(fakeClient(), { hosted: true })
+      const res = (await mod.handlers[name]({ purchase_id: 'pur_9471' })) as { isError?: boolean; _meta?: { deprecation?: unknown } }
+      expect(res.isError).toBeFalsy()
+      expect(res._meta?.deprecation, 'a hosted call was told it will be refused').toBeUndefined()
+    })
+    test(`${name}: with a key, without publisher_user_id — still deprecated (control)`, async () => {
+      const mod = createCheckoutTools(fakeClient())
+      const res = (await mod.handlers[name]({ purchase_id: 'pur_9471' })) as { _meta?: { deprecation?: { code?: string } } }
+      expect(res._meta?.deprecation?.code).toBe('checkout_identity_without_person')
+    })
+  }
+})
