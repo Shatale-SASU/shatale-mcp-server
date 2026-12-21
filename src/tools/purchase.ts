@@ -619,10 +619,10 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
             idempotency_key: {
               type: 'string',
               description:
-                'Unique key for idempotent requests (prevents duplicate purchases). If omitted, a ' +
-                'DETERMINISTIC key is derived from the purchase fields, so re-sending an identical ' +
-                'request returns the SAME (possibly already-completed) purchase instead of charging ' +
-                'again. To intentionally repeat an identical purchase, pass a fresh unique key.',
+                'Unique key for idempotent requests (prevents duplicate purchases). If omitted, a new ' +
+                'key is made for each call. To retry a purchase whose answer you did not get, send the ' +
+                'same idempotency_key you sent the first time: the SAME purchase is returned instead of ' +
+                'a second one.',
             },
           },
           required: ['publisher_user_id', 'agent_id', 'merchant', 'amount', 'currency', 'description'],

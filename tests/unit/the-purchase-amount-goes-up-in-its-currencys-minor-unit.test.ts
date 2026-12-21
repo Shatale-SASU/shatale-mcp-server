@@ -1,15 +1,14 @@
 // SHAT-9284. A purchase amount goes up in its currency's minor unit, by the ISO 4217 exponent, not ×100 for every
 // currency: JPY 5790 had gone up as 579000 (a hundred times the price), BHD 1.234 as 123.
 //
-// Three halves, each held here:
+// Each held here:
 //   1. the figure on the wire (toPurchaseWireBody) for 0-, 2- and 3-decimal currencies;
 //   2. request_purchase refuses, BEFORE anything is sent, an amount with more decimals than its currency has and an
 //      amount above the API's bound of 100,000,000 minor units;
-//   3. for every two-decimal currency the derived idempotency key is byte-identical to the one the ×100 rule gave, so
-//      a retry of a purchase begun before the release still de-duplicates.
+//   3. for every two-decimal currency the figure is the one the ×100 rule gave.
+// (The idempotency key is no longer derived from the purchase — SHAT-9503 — so there are no key bytes to pin here.)
 import { describe, test, expect, beforeAll, afterAll } from 'vitest'
-import { createHash } from 'node:crypto'
-import { toPurchaseWireBody, deriveIdempotencyKey } from '../../src/client.js'
+import { toPurchaseWireBody } from '../../src/client.js'
 import { toMinorUnits, minorUnitExponent } from '../../src/minor-unit.js'
 import type { PurchaseInput } from '../../src/types.js'
 import { McpTestClient } from '../harness/mcpClient'
@@ -74,47 +73,14 @@ describe('the figure on the wire is in the currency\'s minor unit', () => {
   })
 })
 
-describe('the derived key of a two-decimal purchase keeps the bytes of the ×100 rule', () => {
-  // Hard-coded, computed with the ×100 figure outside the code under test:
-  //   'mcp-' + sha256(JSON.stringify([publisher_user_id, agent_id, merchant host, Math.round(amount * 100),
-  //   currency])).hex.slice(0, 32)
-  // SHAT-9503 took the description out of the key, so these are the values of that formula; the figure in them is
-  // still the ×100 one, which is what this block pins.
-  test.each([
-    [12.34, 'EUR', 'mcp-d8478ec38580e1efad8fe8b0dad6e1b5'],
-    [49.99, 'USD', 'mcp-9a45c4fddee06ff7664527cc5b53fbc6'],
-    [0.3, 'GBP', 'mcp-919b2be1cf15f8952960c7952b6da11d'],
-    [1_000_000, 'EUR', 'mcp-b41d7573414feec6a5475cab556cd58e'],
-  ])('%s %s', (amount, currency, golden) => {
-    expect(toPurchaseWireBody({ ...base, amount, currency }, true).idempotency_key).toBe(golden)
-  })
-
+describe('a two-decimal purchase keeps the figure of the ×100 rule', () => {
   test('for every whole-cent amount up to 2,000.00 and a sweep up to 1,000,000.00 the figure is the old one', () => {
-    const oldKey = (amount: number) =>
-      'mcp-' +
-      createHash('sha256')
-        .update(JSON.stringify([base.publisher_user_id, base.agent_id, base.merchant, Math.round(amount * 100), 'EUR']))
-        .digest('hex')
-        .slice(0, 32)
     const amounts: number[] = []
     for (let c = 1; c <= 200_000; c++) amounts.push(c / 100)
     for (let c = 200_000; c <= 100_000_000; c += 9_973) amounts.push(c / 100)
     let differing = 0
     for (const a of amounts) if (wire(a, 'EUR') !== Math.round(a * 100)) differing++
     expect(differing).toBe(0)
-    // and the key itself, on a sample (hashing every amount is slow and adds nothing past the figure)
-    for (const a of amounts.filter((_, i) => i % 997 === 0)) {
-      expect(toPurchaseWireBody({ ...base, amount: a }, true).idempotency_key).toBe(oldKey(a))
-    }
-  })
-
-  test('a zero- or three-decimal purchase derives its key from the true figure (the old key was of a wrong one)', () => {
-    expect(toPurchaseWireBody({ ...base, amount: 5790, currency: 'JPY' }, true).idempotency_key).toBe(
-      deriveIdempotencyKey({ ...base, amount: 5790, currency: 'JPY' }, 5790),
-    )
-    expect(toPurchaseWireBody({ ...base, amount: 5790, currency: 'JPY' }, true).idempotency_key).not.toBe(
-      'mcp-a27c13794cea1e66c7d45ae5ef442a2e', // the key of 579000 under the ×100 rule
-    )
   })
 })
 

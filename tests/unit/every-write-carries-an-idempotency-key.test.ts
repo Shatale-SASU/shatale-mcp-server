@@ -102,26 +102,29 @@ describe('SHAT-2633: every write carries an idempotency key', () => {
     const start = source.indexOf('function toPurchaseWireBody')
     expect(start).toBeGreaterThan(-1)
     const body = source.slice(start, start + 2500)
-    // Explicit caller key wins, otherwise a derived one — and there is no path that sets neither.
+    // Explicit caller key wins, otherwise a new one — and there is no path that sets neither.
     expect(body).toContain('body.idempotency_key = input.idempotency_key')
-    expect(body).toContain('deriveIdempotencyKey')
+    expect(body).toContain('newPurchaseIdempotencyKey()')
   })
 
   /**
-   * requestPurchase derives its key in a helper rather than in the method body, so the check above
+   * requestPurchase gets its key in a helper rather than in the method body, so the check above
    * passes for it by way of the type's field. Asserted separately so that path is not merely
    * assumed — it is the oldest of these and the one with money attached.
+   *
+   * SHAT-9503: the key is new for each call, NOT derived from the purchase. A derived key made a
+   * second, identical purchase a replay of the first, because the API keeps keys with no time limit.
+   * Behaviour is held in each-request-purchase-call-has-its-own-key.test.ts; this only pins the name.
    */
-  test('requestPurchase still derives a stable key rather than a random one', () => {
-    expect(source).toContain('deriveIdempotencyKey')
-    // A per-call random key turns every retry into a second real purchase — SHAT-1682.
-    expect(source).not.toMatch(/idempotency_key:\s*randomUUID\(\)/)
+  test('requestPurchase gets a new key per call rather than one derived from the purchase', () => {
+    expect(source).toContain('export function newPurchaseIdempotencyKey')
+    expect(source).not.toContain('deriveIdempotencyKey')
   })
 
   /**
-   * The keys added here are derived from the OPERATION AND ITS TARGET, not random, for the same
-   * reason: these calls address a row that already exists, so a repeat means "do that again to the
-   * same thing" and must de-dup.
+   * The keys added here are derived from the OPERATION AND ITS TARGET, not random — unlike
+   * request_purchase, which creates: these calls address a row that already exists, so a repeat
+   * means "do that again to the same thing" and must de-dup.
    */
   test('the added keys are deterministic, not random', () => {
     expect(source).toContain('deriveOperationKey')

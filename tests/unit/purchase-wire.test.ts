@@ -51,32 +51,17 @@ describe('toPurchaseWireBody', () => {
     expect((body.idempotency_key as string).length).toBeGreaterThan(0)
   })
 
-  // SHAT-1682: a retry of the SAME logical purchase must reuse the SAME key so
-  // the backend de-dups instead of double-charging. A per-call randomUUID broke
-  // this — every retry became a second real purchase.
-  test('auto-generated idempotency_key is DETERMINISTIC for identical input', () => {
+  // SHAT-9503: the key is NOT derived from the purchase. The API finds a purchase by (agent, key) with no time limit,
+  // so a key derived from the fields made a second, identical purchase next week a replay of the first one.
+  test('auto-generated idempotency_key is NEW for each body, even for identical input', () => {
     const a = toPurchaseWireBody(base, true)
     const b = toPurchaseWireBody(base, true)
-    expect(a.idempotency_key).toBe(b.idempotency_key)
+    expect(a.idempotency_key).toMatch(/^mcp-[0-9a-f]{32}$/)
+    expect(b.idempotency_key).toMatch(/^mcp-[0-9a-f]{32}$/)
+    expect(a.idempotency_key).not.toBe(b.idempotency_key)
   })
 
-  test('auto-generated idempotency_key DIFFERS when a purchase field differs', () => {
-    const k = (i: Partial<PurchaseInput>) =>
-      toPurchaseWireBody({ ...base, ...i }, true).idempotency_key
-    const baseKey = toPurchaseWireBody(base, true).idempotency_key
-    expect(k({ amount: 50.0 })).not.toBe(baseKey)
-    expect(k({ merchant: 'ebay.com' })).not.toBe(baseKey)
-    expect(k({ publisher_user_id: 'pub-2' })).not.toBe(baseKey)
-  })
-
-  // SHAT-9503: the description is how the agent words the purchase, not which purchase it is. In the key, a
-  // reworded retry was a second purchase.
-  test('auto-generated idempotency_key is the SAME when only the description differs', () => {
-    const baseKey = toPurchaseWireBody(base, true).idempotency_key
-    expect(toPurchaseWireBody({ ...base, description: 'Different item' }, true).idempotency_key).toBe(baseKey)
-  })
-
-  test('explicit idempotency_key overrides the deterministic one', () => {
+  test('explicit idempotency_key overrides the generated one', () => {
     const body = toPurchaseWireBody({ ...base, idempotency_key: 'caller-supplied' }, true)
     expect(body.idempotency_key).toBe('caller-supplied')
   })
