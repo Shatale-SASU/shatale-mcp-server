@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+    # `edited` too: a squash merge takes the pull request's title as the commit title on main, and
+    # a title changed after a green run would otherwise reach main unread by the team-names step.
+    # The whole job reruns on an edit — kept as one job on purpose, so no check of this workflow
+    # can show «skipped» in place of a run.
+    types: [opened, synchronize, reopened, edited]
 
 jobs:
   public-tests:
