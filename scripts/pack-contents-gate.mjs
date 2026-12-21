@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The tarball carries exactly what src/ builds, plus the five root files. Nothing else.
 //
-// SHAT-8133. Measured twice (Voland 05.11.2026, Buklya 21.11.2026):
+// SHAT-8133. Measured twice (05.11.2026 and 21.11.2026):
 //   - `npm run build` did not clean dist/, so a build over an older tree packed compiled files whose
 //     source was gone — dist/resources/guides.js (wording SHAT-3592 removed from public surfaces) and
 //     dist/tools/onboarding.js (a tool removed in 2.0.0, still loadable by path);
