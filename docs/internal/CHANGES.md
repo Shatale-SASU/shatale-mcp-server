@@ -5,6 +5,13 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A purchase requested again in other words is the same purchase.** The idempotency key `request_purchase` derives
+  when the caller passes none no longer includes the description, and reads the merchant as its host:
+  `https://shop.example/a`, `shop.example/b`, `SHOP.EXAMPLE` and `www.shop.example` are one shop. An agent that
+  repeats a purchase with a reworded description, or another page of the same shop, now gets the same key and the
+  API de-duplicates it instead of creating a second purchase. A caller who means a second, identical purchase passes
+  its own `idempotency_key`. The derived keys change once with this release, so a retry that spans the upgrade is
+  not de-duplicated against a request sent by an earlier version. (SHAT-9503)
 - **Every tool says whether it reaches beyond Shatale.** Each tool now carries `openWorldHint` next to `readOnlyHint` and
   `destructiveHint`: `true` for `request_purchase`, `reveal_card`, `request_temporary_credentials` and
   `get_credential_emails` — what they do or return lives at a shop — and `false` for every other tool. Some plugin

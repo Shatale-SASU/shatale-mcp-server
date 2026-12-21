@@ -66,8 +66,14 @@ describe('toPurchaseWireBody', () => {
     const baseKey = toPurchaseWireBody(base, true).idempotency_key
     expect(k({ amount: 50.0 })).not.toBe(baseKey)
     expect(k({ merchant: 'ebay.com' })).not.toBe(baseKey)
-    expect(k({ description: 'Different item' })).not.toBe(baseKey)
     expect(k({ publisher_user_id: 'pub-2' })).not.toBe(baseKey)
+  })
+
+  // SHAT-9503: the description is how the agent words the purchase, not which purchase it is. In the key, a
+  // reworded retry was a second purchase.
+  test('auto-generated idempotency_key is the SAME when only the description differs', () => {
+    const baseKey = toPurchaseWireBody(base, true).idempotency_key
+    expect(toPurchaseWireBody({ ...base, description: 'Different item' }, true).idempotency_key).toBe(baseKey)
   })
 
   test('explicit idempotency_key overrides the deterministic one', () => {

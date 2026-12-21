@@ -78,27 +78,51 @@ export function describeErrorChain(err: unknown, maxDepth = 5): string {
  * ⚠️ AND THAT IS THE RIGHT CHOICE ONLY BECAUSE THESE OPERATIONS ARE ADDRESSED, NOT CREATED. Each
  * names a row that already exists (a purchase, a user), so repeating the call can only ever mean
  * "do that same thing again". request_purchase is different — it CREATES — which is why it hashes
- * the whole purchase and lets a caller pass an explicit key to repeat one deliberately.
+ * what identifies the purchase and lets a caller pass an explicit key to repeat one deliberately.
  */
 export function deriveOperationKey(operation: string, ...targets: string[]): string {
   const canonical = JSON.stringify([operation, ...targets])
   return 'mcp-' + createHash('sha256').update(canonical).digest('hex').slice(0, 32)
 }
 
+/**
+ * SHAT-9503. The shop a purchase is at, as the idempotency key reads it: the host of `merchant`, not its text.
+ *
+ * `merchant` is a name or a domain, written by an agent, and the same shop arrives as `https://shop.example/a`,
+ * `shop.example/b`, `SHOP.EXAMPLE` or `www.shop.example`. Read as text, each is another key and so another purchase.
+ * A URL or a bare domain gives its hostname (lower case, as URL reads it), without a leading `www.` or a trailing
+ * dot. Anything that is not a host — a name such as `Nike Store` — is the trimmed text in lower case.
+ */
+export function merchantHost(merchant: string): string {
+  const text = merchant.trim()
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`
+  let host: string
+  try {
+    host = new URL(withScheme).hostname
+  } catch {
+    return text.toLowerCase()
+  }
+  if (host === '') return text.toLowerCase()
+  return host.replace(/\.$/, '').replace(/^www\./, '')
+}
+
 export function deriveIdempotencyKey(input: PurchaseInput, amountCents: number): string {
   // JSON.stringify (not a space-join): fields can contain spaces, so a delimiter
   // join lets two DIFFERENT purchases canonicalize to the same string and collide
-  // onto one key (e.g. merchant="nike 4999 EUR" vs description carrying "4999 EUR").
+  // onto one key.
+  //
+  // SHAT-9503: what identifies the purchase, and nothing an agent words. The description was in the key, so an
+  // agent that repeated a purchase in other words got a second key and the person paid twice; the shop is its host
+  // (merchantHost), for the same reason. A caller who means a second, identical purchase passes its own key.
   const parts: unknown[] = [
     input.publisher_user_id,
     input.agent_id,
-    input.merchant,
+    merchantHost(input.merchant),
     amountCents,
     input.currency,
-    input.description,
   ]
   // SHAT-6291: the same purchase with and without delivery is a different purchase, so it must not
-  // share a key. Appended ONLY when true: every key derived before 1.5.0 stays byte-identical.
+  // share a key. Appended ONLY when true, so a call that does not ask for shipping keys as it did without the flag.
   if (input.requires_shipping === true) parts.push('requires_shipping')
   const canonical = JSON.stringify(parts)
   return 'mcp-' + createHash('sha256').update(canonical).digest('hex').slice(0, 32)

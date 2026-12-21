@@ -75,14 +75,16 @@ describe('the figure on the wire is in the currency\'s minor unit', () => {
 })
 
 describe('the derived key of a two-decimal purchase keeps the bytes of the ×100 rule', () => {
-  // Hard-coded, computed with the old formula outside the code under test:
-  //   'mcp-' + sha256(JSON.stringify([publisher_user_id, agent_id, merchant, Math.round(amount * 100), currency,
-  //   description])).hex.slice(0, 32)
+  // Hard-coded, computed with the ×100 figure outside the code under test:
+  //   'mcp-' + sha256(JSON.stringify([publisher_user_id, agent_id, merchant host, Math.round(amount * 100),
+  //   currency])).hex.slice(0, 32)
+  // SHAT-9503 took the description out of the key, so these are the values of that formula; the figure in them is
+  // still the ×100 one, which is what this block pins.
   test.each([
-    [12.34, 'EUR', 'mcp-c8ec79183d70ff3fdae61dc65fa89e93'],
-    [49.99, 'USD', 'mcp-f74bf831925455505c26f7ddea6ce870'],
-    [0.3, 'GBP', 'mcp-22ea48c066060bcd28d84b327cde5b2a'],
-    [1_000_000, 'EUR', 'mcp-642bf30fa2c4ef1d0e2f0c810ec30438'],
+    [12.34, 'EUR', 'mcp-d8478ec38580e1efad8fe8b0dad6e1b5'],
+    [49.99, 'USD', 'mcp-9a45c4fddee06ff7664527cc5b53fbc6'],
+    [0.3, 'GBP', 'mcp-919b2be1cf15f8952960c7952b6da11d'],
+    [1_000_000, 'EUR', 'mcp-b41d7573414feec6a5475cab556cd58e'],
   ])('%s %s', (amount, currency, golden) => {
     expect(toPurchaseWireBody({ ...base, amount, currency }, true).idempotency_key).toBe(golden)
   })
@@ -91,7 +93,7 @@ describe('the derived key of a two-decimal purchase keeps the bytes of the ×100
     const oldKey = (amount: number) =>
       'mcp-' +
       createHash('sha256')
-        .update(JSON.stringify([base.publisher_user_id, base.agent_id, base.merchant, Math.round(amount * 100), 'EUR', base.description]))
+        .update(JSON.stringify([base.publisher_user_id, base.agent_id, base.merchant, Math.round(amount * 100), 'EUR']))
         .digest('hex')
         .slice(0, 32)
     const amounts: number[] = []
@@ -111,7 +113,7 @@ describe('the derived key of a two-decimal purchase keeps the bytes of the ×100
       deriveIdempotencyKey({ ...base, amount: 5790, currency: 'JPY' }, 5790),
     )
     expect(toPurchaseWireBody({ ...base, amount: 5790, currency: 'JPY' }, true).idempotency_key).not.toBe(
-      'mcp-fd8848a67bc5e6eb4c98d515424f64d6', // the key of 579000 under the ×100 rule
+      'mcp-a27c13794cea1e66c7d45ae5ef442a2e', // the key of 579000 under the ×100 rule
     )
   })
 })
