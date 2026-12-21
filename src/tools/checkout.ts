@@ -149,7 +149,7 @@ export function createCheckoutTools(client: ShataleClient, options: { hosted?: b
       {
         name: 'get_checkout_cardholder',
         title: 'Provides the cardholder fields needed to complete checkout.',
-        annotations: { readOnlyHint: false, destructiveHint: false },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
         description:
           "The CARDHOLDER / billing identity to put in a merchant's cardholder and billing-address " +
           'fields: Shatale (the legal owner of the card being used). This is not the buyer: the ' +
@@ -164,7 +164,7 @@ export function createCheckoutTools(client: ShataleClient, options: { hosted?: b
       {
         name: 'get_checkout_customer',
         title: 'Provides the customer details needed for a checkout form.',
-        annotations: { readOnlyHint: false, destructiveHint: false },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
         description:
           "The BUYER / customer identity to put in a merchant's name, email and customer/donor " +
           'fields: the end-user this purchase is for. This is not the cardholder: the ' +
@@ -179,7 +179,7 @@ export function createCheckoutTools(client: ShataleClient, options: { hosted?: b
       {
         name: 'get_shipping_address',
         title: 'Provides the shipping address for an order.',
-        annotations: { readOnlyHint: false, destructiveHint: false },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
         description:
           "Read the person's delivery address for THIS purchase, to complete a merchant's shipping " +
           'form. It is PERSONAL DATA. It is released only while the purchase is payment_ready ' +

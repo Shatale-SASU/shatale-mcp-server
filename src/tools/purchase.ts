@@ -548,7 +548,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       {
         name: 'request_purchase',
         title: 'Starts a purchase request for approval.',
-        annotations: { readOnlyHint: false, destructiveHint: true },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
         description:
           // NOT "executes the payment" — that was the description until SHAT-2683, and no branch of
           // the backend does it. RequestPurchase answers with a STATUS, and the reachable ones
@@ -631,7 +631,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       {
         name: 'get_purchase_status',
         title: 'Returns the status of a purchase.',
-        annotations: { readOnlyHint: false, destructiveHint: false },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
         description: 'Get the current status of a purchase request by its ID.',
         inputSchema: {
           type: 'object',
@@ -648,7 +648,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       {
         name: 'await_purchase_approval',
         title: 'Waits for the person to approve or decline a purchase.',
-        annotations: { readOnlyHint: false, destructiveHint: false },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
         description:
           'Wait for the person to answer a purchase that needs their approval, instead of polling. ' +
           'Returns approved, declined, expired, ended — ' +
@@ -679,7 +679,7 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       {
         name: 'cancel_purchase',
         title: 'Cancels a purchase request.',
-        annotations: { readOnlyHint: false, destructiveHint: true },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
         description: 'Cancel a pending purchase request. Only works for purchases not yet executed.',
         inputSchema: {
           type: 'object',
