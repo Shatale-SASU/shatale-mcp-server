@@ -82,6 +82,12 @@ export interface ToolDefinition {
   annotations?: {
     readOnlyHint?: boolean
     destructiveHint?: boolean
+    /**
+     * SHAT-9462. Whether the tool reaches beyond Shatale into the open world: a shop, a card a shop charges, mail a
+     * store sent. A directory of ChatGPT plugins requires it on every tool, next to readOnlyHint and destructiveHint.
+     * Pinned by tests/unit/every-tool-says-whether-it-reaches-the-open-world.test.ts.
+     */
+    openWorldHint?: boolean
   }
 }
 

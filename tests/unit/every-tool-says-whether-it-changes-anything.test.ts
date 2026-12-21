@@ -99,7 +99,8 @@ describe('SHAT-9253: every tool has a title and says whether it changes anything
       const offers = all().filter(({ t }) => t.name === name)
       expect(offers.length, `${name} was not offered anywhere — nothing measured`).toBeGreaterThan(0)
       for (const { where, t } of offers) {
-        expect(t.annotations, `${where}/${name}`).toEqual({ readOnlyHint: false, destructiveHint: false })
+        expect(t.annotations?.readOnlyHint, `${where}/${name}`).toBe(false)
+        expect(t.annotations?.destructiveHint, `${where}/${name}`).toBe(false)
       }
     }
   })

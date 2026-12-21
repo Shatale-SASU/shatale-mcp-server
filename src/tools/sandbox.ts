@@ -191,7 +191,7 @@ export function createSandboxTools(client: ShataleClient): ToolModule {
         },
         required: ['agent_id', 'amount', 'currency', 'mcc', 'merchant_name', 'card_number'],
       },
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, openWorldHint: false },
     },
     {
       name: 'sandbox_create_agent',
@@ -218,12 +218,12 @@ export function createSandboxTools(client: ShataleClient): ToolModule {
       },
       // It creates an agent, so it is not read-only. Stated rather than left out, so that a client
       // which defaults a missing hint the other way still asks before calling it.
-      annotations: { readOnlyHint: false, destructiveHint: true },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
     {
       name: 'sandbox_create_user',
       title: 'Creates a sandbox test user that is allowed to buy.',
-      annotations: { readOnlyHint: false, destructiveHint: true },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
       description:
         "Create one of YOUR OWN sandbox users and give it the delegation that lets it buy. This is " +
         "the first step: request_purchase needs a publisher_user_id that has an active delegation, " +
@@ -259,7 +259,7 @@ export function createSandboxTools(client: ShataleClient): ToolModule {
     {
       name: 'sandbox_complete_onboarding',
       title: 'Marks a sandbox test user as ready.',
-      annotations: { readOnlyHint: false, destructiveHint: true },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
       // SHAT-3592. This used to claim the call left the test user with money available to spend.
       // It does not: the endpoint it reaches, POST /v1/sandbox/users/{id}/onboarding, runs one
       // UPDATE — profile_status='complete', kyc_level='basic', threeds_onboarded=TRUE. Nothing
@@ -296,7 +296,7 @@ export function createSandboxTools(client: ShataleClient): ToolModule {
     {
       name: 'sandbox_approve_purchase',
       title: "Approves a purchase on the person's behalf in the sandbox.",
-      annotations: { readOnlyHint: false, destructiveHint: true },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
       description:
         'Manually approve a sandbox purchase that is pending user/admin approval ' +
         '(simulates the human-in-the-loop approval beat).',

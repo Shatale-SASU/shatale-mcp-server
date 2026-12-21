@@ -5,6 +5,10 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **Every tool says whether it reaches beyond Shatale.** Each tool now carries `openWorldHint` next to `readOnlyHint` and
+  `destructiveHint`: `true` for `request_purchase`, `reveal_card`, `request_temporary_credentials` and
+  `get_credential_emails` — what they do or return lives at a shop — and `false` for every other tool. Some plugin
+  directories require all three hints, and a missing `openWorldHint` is read as `true`. (SHAT-9462)
 - **A purchase waiting for the person ends the agent's turn when its app does not wait.** On the hosted server the
   API now says whether the person's app keeps waiting in its own turn. When it does not, `request_purchase` answers
   a purchase waiting for approval with a `next_step` that has the agent ask the person to approve it in the Shatale
