@@ -99,3 +99,90 @@ describe('SHAT-9503: each request_purchase call has its own idempotency key', ()
     expect(posts).toHaveLength(1)
   })
 })
+
+/**
+ * SHAT-9503. THE KEY THAT WAS SENT IS SHOWN TO THE AGENT — ON SUCCESS AND ON ANY ERROR.
+ *
+ * A key made for each call is of no use to an agent that cannot see it: after a network error or a timeout it would
+ * repeat the purchase without one and get a second purchase. So request_purchase answers with the idempotency_key
+ * that went out in the POST — the one it made or the caller's own — and the error envelope carries it too. It is
+ * the value WE sent, never one read from the API's answer.
+ */
+describe('SHAT-9503: the key that was sent is shown to the agent', () => {
+  const parsed = (result: { content: Array<{ text: string }> }) => JSON.parse(result.content[0].text) as Record<string, unknown>
+  const errorOf = (result: { content: Array<{ text: string }> }) => parsed(result).error as Record<string, unknown>
+
+  test('a successful answer carries the key that went out in the POST', async () => {
+    const { posts, result } = await callOnce(PURCHASE)
+    expect(result.isError).not.toBe(true)
+    expect(posts[0].idempotency_key).toMatch(/^mcp-[0-9a-f]{32}$/)
+    expect(parsed(result).idempotency_key).toBe(posts[0].idempotency_key)
+  })
+
+  test("a key in the API's answer does not replace the one we sent", async () => {
+    const { posts, result } = await callOnce(PURCHASE, () =>
+      new Response(JSON.stringify({ purchase_id: 'pur_each_call', status: 'pending_approval', idempotency_key: 'from-the-api' }), {
+        status: 201,
+        headers: { 'content-type': 'application/json' },
+      }),
+    )
+    expect(parsed(result).idempotency_key).toBe(posts[0].idempotency_key)
+  })
+
+  test('a network error carries the key that went out in the POST', async () => {
+    const { posts, result } = await callOnce(PURCHASE, () => {
+      throw new TypeError('fetch failed')
+    })
+    expect(result.isError).toBe(true)
+    expect(errorOf(result).idempotency_key).toBe(posts[0].idempotency_key)
+    expect(typeof errorOf(result).idempotency_key).toBe('string')
+  })
+
+  test('a 503 carries the key that went out in the POST', async () => {
+    const { posts, result } = await callOnce(PURCHASE, () => new Response('{}', { status: 503 }))
+    expect(result.isError).toBe(true)
+    expect(errorOf(result).idempotency_key).toBe(posts[0].idempotency_key)
+    expect(typeof errorOf(result).idempotency_key).toBe('string')
+  })
+
+  test('a timeout carries the key that went out in the POST', async () => {
+    const { posts, result } = await callOnce(PURCHASE, () => {
+      throw Object.assign(new Error('aborted'), { name: 'AbortError' })
+    })
+    expect(result.isError).toBe(true)
+    expect(errorOf(result).idempotency_key).toBe(posts[0].idempotency_key)
+    expect(typeof errorOf(result).idempotency_key).toBe('string')
+  })
+
+  test("a key in the API's error body does not replace the one we sent", async () => {
+    const { posts, result } = await callOnce(PURCHASE, () =>
+      new Response(JSON.stringify({ error: 'x', idempotency_key: 'from-the-api', request_id: 'req_9503' }), { status: 422 }),
+    )
+    expect(result.isError).toBe(true)
+    expect(errorOf(result).idempotency_key).toBe(posts[0].idempotency_key)
+  })
+
+  test('a repeat with the key from the error sends that same key', async () => {
+    const failed = await callOnce(PURCHASE, () => {
+      throw new TypeError('fetch failed')
+    })
+    const key = errorOf(failed.result).idempotency_key
+    const repeat = await callOnce({ ...PURCHASE, idempotency_key: key })
+    expect(repeat.posts[0].idempotency_key).toBe(key)
+    expect(parsed(repeat.result).idempotency_key).toBe(key)
+  })
+
+  test('a repeat with the key from the answer sends that same key', async () => {
+    const first = await callOnce(PURCHASE)
+    const key = parsed(first.result).idempotency_key
+    const repeat = await callOnce({ ...PURCHASE, idempotency_key: key })
+    expect(repeat.posts[0].idempotency_key).toBe(key)
+  })
+
+  test("the caller's own key comes back as it is, on success and on error", async () => {
+    const own = { ...PURCHASE, idempotency_key: 'caller-key-shown-9503' }
+    expect(parsed((await callOnce(own)).result).idempotency_key).toBe('caller-key-shown-9503')
+    const failed = await callOnce(own, () => new Response('{}', { status: 503 }))
+    expect(errorOf(failed.result).idempotency_key).toBe('caller-key-shown-9503')
+  })
+})

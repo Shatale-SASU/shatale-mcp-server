@@ -146,12 +146,20 @@ describe('SHAT-6291: shipping address', () => {
       expect(JSON.stringify(body)).not.toContain('Rue Secret')
     })
 
-    test('the same purchase with and without delivery does not share an idempotency key', async () => {
-      await client.callTool('request_purchase', { ...base, description: 'idem probe' })
-      const plain = (last('POST', '/v1/purchases')!.body as Record<string, unknown>).idempotency_key
-      await client.callTool('request_purchase', { ...base, description: 'idem probe', requires_shipping: true })
-      const shipped = (last('POST', '/v1/purchases')!.body as Record<string, unknown>).idempotency_key
-      expect(shipped).not.toBe(plain)
+    // SHAT-9503: keys are random per call now, so "two calls get two keys" says nothing about delivery. What
+    // keeps the two purchases apart under ONE key is the body: the API compares requires_shipping on a key it has
+    // seen (idempotency_conflict.go) and refuses the repeat. So under the caller's own key, the shipped call must
+    // carry requires_shipping: true and the plain one must not.
+    test('under one caller key, the shipped call says requires_shipping and the plain one does not', async () => {
+      const key = 'caller-key-shipping-probe'
+      await client.callTool('request_purchase', { ...base, description: 'idem probe', idempotency_key: key })
+      const plain = last('POST', '/v1/purchases')!.body as Record<string, unknown>
+      await client.callTool('request_purchase', { ...base, description: 'idem probe', idempotency_key: key, requires_shipping: true })
+      const shipped = last('POST', '/v1/purchases')!.body as Record<string, unknown>
+      expect(plain.idempotency_key).toBe(key)
+      expect(shipped.idempotency_key).toBe(key)
+      expect(shipped.requires_shipping).toBe(true)
+      expect(plain.requires_shipping).not.toBe(true)
     })
 
     test('the tool description tells the agent what to do with shipping_address_required', async () => {

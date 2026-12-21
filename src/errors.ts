@@ -44,6 +44,17 @@ export interface StructuredError {
    * not one plain, bounded, single-line string.
    */
   person_message?: string
+  /**
+   * SHAT-9503: the idempotency key THIS CLIENT SENT with the request that failed (request_purchase only), so the
+   * agent can repeat the purchase under it after a network error, a timeout or a 5xx and get the same purchase back
+   * instead of a second one.
+   *
+   * ⚠️ IT IS OUR VALUE, NOT THE SERVER'S, AND THAT IS WHY IT DOES NOT BREACH THE RULE AT THE TOP OF THIS FILE. The
+   * rule keeps upstream DETAIL away from the agent. This field is never read from an upstream body: ShataleApiError
+   * has no such field and nothing in this file extracts one, so an API answer cannot put a key here. It is set by
+   * {@link errorResult} from what the tool put in the POST, last, after the rest of the envelope is built.
+   */
+  idempotency_key?: string
 }
 
 export class ShataleApiError extends Error {
@@ -776,9 +787,11 @@ export const TIMED_OUT = {
  * Nothing from the caught error is echoed: a raw message can carry a URL, a path or a driver
  * string, and the agent has no use for it.
  */
-export function errorResult(err: unknown, code: string): ToolCallResult {
-  if (err instanceof ShataleApiError) return jsonResult({ error: err.toStructured() }, true)
-
+export function errorResult(err: unknown, code: string, sent?: { idempotency_key: string }): ToolCallResult {
   const timedOut = err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')
-  return jsonResult({ error: { code, ...(timedOut ? TIMED_OUT : UNKNOWN_CAUSE) } }, true)
+  const error: StructuredError =
+    err instanceof ShataleApiError ? err.toStructured() : { code, ...(timedOut ? TIMED_OUT : UNKNOWN_CAUSE) }
+  // SHAT-9503: the key we sent, whatever the error — see StructuredError.idempotency_key for why it may be shown.
+  if (sent) error.idempotency_key = sent.idempotency_key
+  return jsonResult({ error }, true)
 }

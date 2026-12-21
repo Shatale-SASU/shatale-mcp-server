@@ -206,6 +206,8 @@ describe('sandbox_create_agent and the agent_not_found refusal', () => {
       message: NOT_EXIST,
       suggested_fix: SANDBOX_FIX,
       request_id: 'req_agent_400',
+      // SHAT-9503: the key this client sent, so the agent can repeat under it.
+      idempotency_key: expect.stringMatching(/^mcp-[0-9a-f]{32}$/),
     })
     expect(JSON.stringify(error)).not.toContain('HTTP 400')
     expect(JSON.stringify(error)).not.toContain('server prose')

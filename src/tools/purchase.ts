@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { DEFAULT_REQUEST_TIMEOUT_MS, type ShataleClient } from '../client.js'
+import { DEFAULT_REQUEST_TIMEOUT_MS, newPurchaseIdempotencyKey, type ShataleClient } from '../client.js'
 import type { ToolModule } from '../types.js'
 import { jsonResult, textResult } from '../types.js'
 import { errorResult } from '../errors.js'
@@ -157,6 +157,16 @@ export const SECOND_PURCHASE_AT_SHOP_NOTE =
   "Waiting for the person's approval. They also already have a purchase at this shop that hasn't finished, " +
   'so this is a second one. Wait for their answer with await_purchase_approval. ' +
   "Don't request it again."
+
+/**
+ * SHAT-9503. The answer of request_purchase with the idempotency key that went out in the POST, so the agent can
+ * repeat the purchase under it. Ours, not the API's: a key the API wrote in its answer is replaced by the one we
+ * sent (its position in the answer is kept). An answer that is not an object is returned as it is.
+ */
+export function withIdempotencyKeySent(result: unknown, idempotencyKey: string): unknown {
+  if (result === null || typeof result !== 'object' || Array.isArray(result)) return result
+  return { ...(result as Record<string, unknown>), idempotency_key: idempotencyKey }
+}
 
 /**
  * The API's answer, unchanged, with SECOND_PURCHASE_AT_SHOP_NOTE beside it as `note` — only while the purchase is
@@ -619,10 +629,10 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
             idempotency_key: {
               type: 'string',
               description:
-                'Unique key for idempotent requests (prevents duplicate purchases). If omitted, a new ' +
-                'key is made for each call. To retry a purchase whose answer you did not get, send the ' +
-                'same idempotency_key you sent the first time: the SAME purchase is returned instead of ' +
-                'a second one.',
+                'Unique key for idempotent requests. If omitted, a new key is made for each call; the key ' +
+                'used comes back as idempotency_key in the answer and in an error. If you repeat a purchase ' +
+                'after a network error or a timeout, pass that idempotency_key: the SAME purchase is ' +
+                'returned instead of a second one.',
             },
           },
           required: ['publisher_user_id', 'agent_id', 'merchant', 'amount', 'currency', 'description'],
@@ -733,6 +743,9 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
         // dangerous than the thing it protects against is worse than no protection: it is read as
         // guidance. (The exact wording is not reproduced here on purpose — this comment ships in the
         // published package, and a recipe quoted verbatim is a recipe someone can follow.)
+        // SHAT-9503: the key is fixed HERE, before anything is sent, so the agent is told the key that went out in
+        // the POST — on success and on any error after this line. The caller's own key wins; otherwise a new one.
+        const idempotencyKey = parsed.data.idempotency_key || newPurchaseIdempotencyKey()
         try {
           const input = parsed.data
           // Absent in the hosted server: the API takes both from the grant, and none is sent.
@@ -745,13 +758,13 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
             currency: input.currency,
             description: input.description,
             user_hint: input.user_hint,
-            idempotency_key: input.idempotency_key,
+            idempotency_key: idempotencyKey,
             requires_shipping: input.requires_shipping,
           })
           // PCI: never surface raw PAN/CVV into the agent context.
-          return jsonResult(withRequestNextStep(withSecondPurchaseAtShopNoted(result), input.merchant))
+          return jsonResult(withIdempotencyKeySent(withRequestNextStep(withSecondPurchaseAtShopNoted(result), input.merchant), idempotencyKey))
         } catch (err) {
-          return errorResult(err, 'purchase_failed')
+          return errorResult(err, 'purchase_failed', { idempotency_key: idempotencyKey })
         }
       },
 

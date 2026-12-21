@@ -11,7 +11,11 @@ History before 2.1.2 is in git history (the former CHANGELOG.md).
   earlier purchase instead of creating one. A caller's own `idempotency_key` is still sent as it is, so a caller that
   retries with the same key still gets the same purchase. A call is sent once; nothing is retried inside it.
   Compatibility: an agent that calls `request_purchase` again without a key after an answer it did not receive is no
-  longer de-duplicated by this server — duplicates sent close together are caught by the API. (SHAT-9503)
+  longer de-duplicated by this server — duplicates sent close together are caught by the API. The key that was sent
+  — the one made for the call or the caller's own — now comes back as `idempotency_key` in the answer and in the
+  error, whatever went wrong after it was made (a network error, a timeout, a 5xx, a refusal); a key in the API's
+  answer does not replace it. An agent that repeats a purchase after a network error or a timeout passes that key and
+  gets the same purchase back. (SHAT-9503)
 - **Every tool says whether it reaches beyond Shatale.** Each tool now carries `openWorldHint` next to `readOnlyHint` and
   `destructiveHint`: `true` for `request_purchase`, `reveal_card`, `request_temporary_credentials` and
   `get_credential_emails` — what they do or return lives at a shop — and `false` for every other tool. Some plugin
