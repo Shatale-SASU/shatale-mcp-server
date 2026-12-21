@@ -47,4 +47,19 @@ for c in $(git rev-list "$from..$HEAD"); do
   fi
 done
 echo "new commits read: $n (from ${from:0:12} to ${HEAD:0:12})"
+
+# A squash merge writes the commit on main from the pull request's TITLE and BODY, not from the
+# commits read above. On a pull request both are read too. They arrive through the environment,
+# never spliced into the script, so their text cannot run as code.
+if [ "${PR_EVENT:-}" = "pull_request" ]; then
+  if printf '%s\n' "${PR_TITLE:-}" | grep -qiE -- "$DENYLIST"; then
+    echo "::error::the pull request TITLE names the team or carries an AI attribution — a squash merge would put it on main"
+    bad=1
+  fi
+  if printf '%s\n' "${PR_BODY:-}" | grep -qiE -- "$DENYLIST"; then
+    echo "::error::the pull request BODY names the team or carries an AI attribution — a squash merge would put it on main"
+    bad=1
+  fi
+  echo "pull request title and body read"
+fi
 exit $bad
