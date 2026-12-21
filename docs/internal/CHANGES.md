@@ -5,6 +5,10 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A cancel that cannot finish right now is said as such.** `cancel_purchase` now hands on the API's
+  `cancel_deferred_try_later` (409) by name, with what Shatale said for the person: nothing was cancelled, the
+  purchase is still active, and the same cancel can go through in a few minutes. It used to reach the agent as the
+  generic `API request failed (HTTP 409)`, which reads as a final refusal. (SHAT-9459)
 - **Every tool says whether it reaches beyond Shatale.** Each tool now carries `openWorldHint` next to `readOnlyHint` and
   `destructiveHint`: `true` for `request_purchase`, `reveal_card`, `request_temporary_credentials` and
   `get_credential_emails` — what they do or return lives at a shop — and `false` for every other tool. Some plugin
