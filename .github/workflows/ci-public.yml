@@ -20,6 +20,19 @@ jobs:
           # shallow checkout would turn the guard red rather than silently green — but red for the
           # wrong reason is still noise, and the depth is what makes the question answerable.
           fetch-depth: 0
+
+      # This repository is public: a new commit must not carry an internal team name, a session id
+      # or an AI attribution, in its message or in a line it adds. The list is a secret because a
+      # file listing the names would publish them. Without the secret the step refuses rather than
+      # passing unchecked. A local pre-push hook reads the same list; this step catches a clone
+      # without it. First, before anything is built, so nothing else hides it.
+      - name: No team names in new commits
+        env:
+          DENYLIST: ${{ secrets.PUBLIC_DENYLIST }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/no-team-names-in-new-commits.sh
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
