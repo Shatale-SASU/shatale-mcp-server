@@ -28,6 +28,12 @@ History before 2.1.2 is in git history (the former CHANGELOG.md).
 - **Untick the save-card box first.** The note that comes with a revealed card now tells the agent to untick any
   option to save the card or its details before choosing a country or filling in the address, not only before paying:
   on some checkouts changing the country hides that option while it stays ticked.
+- **A purchase refused because the agent's cards are busy speaks of all its cards.** An agent may now hold up to three
+  cards, so the `next_step` of a `request_purchase` answered `blocked` with `block_reason` `agent_card_busy` and a
+  `blocking_purchase_id` no longer speaks of one card or names the earlier purchase in the sentence. It now says: "All
+  of your cards are busy with your earlier purchases that haven't finished yet. Wait until one of them finishes (check
+  with get_purchase_status), then request this purchase again. No money was held for this one." The id stays in the
+  `blocking_purchase_id` field. The text without it (a resting card) is unchanged.
 
 ## [2.3.1] — 2026-12-16
 - **A refused card hand-out says why.** When the API refuses to hand out a purchase's card again — the limit of

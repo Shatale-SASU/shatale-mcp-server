@@ -46,13 +46,13 @@ afterEach(() => {
 describe('request_purchase: blocked agent_card_busy', () => {
   test('the steps are the product text, byte for byte, and name only tools that exist', () => {
     expect(nextStepAgentCardBusy(HOLDING)).toBe(
-      `Your own card is busy with your earlier purchase ${HOLDING}, which has not finished. Finish it, or cancel it with cancel_purchase and that purchase_id, then call request_purchase again with the same details — this purchase resumes. No money was held.`,
+      "All of your cards are busy with your earlier purchases that haven't finished yet. Wait until one of them finishes (check with get_purchase_status), then request this purchase again. No money was held for this one.",
     )
     expect(NEXT_STEP_AGENT_CARD_RESTING).toBe(
       'Your own card is resting and cannot be used for a new purchase right now. Call request_purchase again later with the same details — this purchase resumes. No money was held.',
     )
     const tools = Object.keys(createPurchaseTools(new ShataleClient(BASE, 'sk_sandbox_busy'), { isSandbox: true }).handlers)
-    for (const named of ['cancel_purchase', 'request_purchase']) expect(tools).toContain(named)
+    for (const named of ['get_purchase_status', 'request_purchase']) expect(tools).toContain(named)
   })
 
   test('held by an earlier purchase: the API answer, unchanged, with the step naming it', async () => {
