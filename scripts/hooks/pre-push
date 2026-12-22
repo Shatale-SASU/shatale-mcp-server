@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# The pre-push hook of this PUBLIC repository (SHAT-9474). Installed by scripts/install-no-team-names-pre-push.sh.
+#
+# It reads the commits this push would publish with the CI step's own checker (scripts/no-team-names-in-new-commits.sh)
+# and the same list. The CI step reads them only after they are public; this hook reads them before.
+#
+# The list is NOT in this repository: a file listing the names would publish them. It is one extended regex in a file
+# outside the clone, named by `git config shatale.publicDenylistFile`. Without a readable list the push is REFUSED:
+# «not checked» is not «clean».
+set -euo pipefail
+
+list=$(git config --get shatale.publicDenylistFile || true)
+if [ -z "$list" ] || [ ! -r "$list" ]; then
+  echo "pre-push: no list to check against (git config shatale.publicDenylistFile). Refused: not checked is not clean." >&2
+  exit 1
+fi
+DENYLIST=$(cat "$list")
+top=$(git rev-parse --show-toplevel)
+zero=0000000000000000000000000000000000000000
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue # deleting a ref publishes no commit
+  base=$remote_sha
+  if [ "$base" = "$zero" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+    # A new branch: its new commits are the ones origin/main does not have.
+    base=$(git rev-parse --verify -q refs/remotes/origin/main || true)
+    if [ -z "$base" ]; then
+      echo "pre-push: $remote_ref is new and there is no origin/main to tell its new commits from. Refused." >&2
+      status=1
+      continue
+    fi
+  fi
+  if ! DENYLIST="$DENYLIST" BASE="$base" HEAD="$local_sha" bash "$top/scripts/no-team-names-in-new-commits.sh" >&2; then
+    status=1
+  fi
+done
+if [ "$status" -ne 0 ]; then
+  echo "pre-push: refused. Rewrite the commits named above before they become public." >&2
+fi
+exit "$status"
