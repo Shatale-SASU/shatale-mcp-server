@@ -301,6 +301,18 @@ const FORWARDED_CODES: Record<string, { message: string; suggested_fix: string }
       "Do not retry the cancel. Money for this purchase is already moving, so it can't be cancelled now. " +
       'Tell the person what Shatale said; they can follow the purchase in the Shatale app.',
   },
+  // SHAT-9459 (409 on DELETE /v1/purchases/{id}). The cancel cannot finish RIGHT NOW: the pass that completes a cancel
+  // over a live card lease is not running. Nothing was cancelled, the hold stands, and the same cancel can go through
+  // later — NOT final. Without this entry it reached the agent as the generic «API request failed (HTTP 409)», which a
+  // client reads as the final refusal above, and the person was told the purchase could not be cancelled. The API
+  // carries what Shatale said for the person under person_message. suggested_fix: the API's suggestedFix for this code
+  // is the same sentence. EDIT BOTH.
+  cancel_deferred_try_later: {
+    message: "This purchase can't be cancelled right now; nothing has changed and the purchase is still active.",
+    suggested_fix:
+      "Nothing was cancelled and the purchase's hold still stands; this is not a final refusal. Try the cancel " +
+      'again later. Tell the person what Shatale said; do not tell them the purchase was cancelled or that it cannot be.',
+  },
 }
 
 /**
@@ -314,6 +326,8 @@ const CODES_WITH_A_PERSON_MESSAGE = new Set([
   'page_currency_not_convertible',
   // SHAT-9239: the refused cancel — «Tell the person what Shatale said» needs what Shatale said.
   'cancel_refused_money_in_flight',
+  // SHAT-9459: the deferred cancel — «Tell the person what Shatale said» needs what Shatale said.
+  'cancel_deferred_try_later',
 ])
 
 /** The longest person_message carried. The product copy's longest sentence set is ~290 characters; this is room, not a target. */

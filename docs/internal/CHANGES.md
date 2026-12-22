@@ -5,6 +5,10 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A cancel that cannot finish right now is said as such.** `cancel_purchase` now hands on the API's
+  `cancel_deferred_try_later` (409) by name, with what Shatale said for the person: nothing was cancelled, the
+  purchase is still active, and the same cancel can go through in a few minutes. It used to reach the agent as the
+  generic `API request failed (HTTP 409)`, which reads as a final refusal. (SHAT-9459)
 - **A second, identical purchase is a new purchase, not a replay of the first.** When the caller passes no
   `idempotency_key`, `request_purchase` no longer derives one from the purchase's fields: it makes a new random key for
   each call (same `mcp-` shape). A key derived from the fields made the same order placed again days later return the
@@ -44,6 +48,12 @@ History before 2.1.2 is in git history (the former CHANGELOG.md).
 - **Untick the save-card box first.** The note that comes with a revealed card now tells the agent to untick any
   option to save the card or its details before choosing a country or filling in the address, not only before paying:
   on some checkouts changing the country hides that option while it stays ticked.
+- **A purchase refused because the agent's cards are busy speaks of all its cards.** An agent may now hold up to three
+  cards, so the `next_step` of a `request_purchase` answered `blocked` with `block_reason` `agent_card_busy` and a
+  `blocking_purchase_id` no longer speaks of one card or names the earlier purchase in the sentence. It now says: "All
+  of your cards are busy with your earlier purchases that haven't finished yet. Wait until one of them finishes (check
+  with get_purchase_status), then request this purchase again. No money was held for this one." The id stays in the
+  `blocking_purchase_id` field. The text without it (a resting card) is unchanged.
 
 ## [2.3.1] — 2026-12-16
 - **A refused card hand-out says why.** When the API refuses to hand out a purchase's card again — the limit of

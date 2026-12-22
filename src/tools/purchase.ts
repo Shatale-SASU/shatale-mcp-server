@@ -245,19 +245,18 @@ export const AWAIT_APPROVED_GETTING_CARD_SENTENCE =
  * the answer leaves one thing to do — none for declined, expired, ended, or an outcome this release does not know.
  */
 /**
- * SHAT-9187 п.3. `next_step` beside a request_purchase answer blocked with block_reason agent_card_busy: the API refused
- * this purchase BEFORE any hold on the person's card, because the agent's own card is held by an earlier purchase of
- * the agent that has not finished (`blocking_purchase_id` names it) or is resting (no id). The same details asked
- * again come back as THIS purchase (the key is derived from them), and it resumes once the card is free. The id goes
- * into the sentence because an agent that lost its context no longer has it (Volan, 12.12). It is put in only when it
- * has the shape of our purchase ids — anything else is never echoed into the agent's text.
+ * SHAT-9187 п.3, SHAT-9263. `next_step` beside a request_purchase answer blocked with block_reason agent_card_busy: the
+ * API refused this purchase BEFORE any hold on the person's card, because the agent's cards are held by its earlier
+ * purchases that have not finished (`blocking_purchase_id` names one of them) or its card is resting (no id). An agent
+ * may hold up to three cards, so the busy text speaks of all of them and does NOT put the id into the sentence: the
+ * agent reads it from the `blocking_purchase_id` field and checks it with get_purchase_status. The busy text is chosen
+ * only when `blocking_purchase_id` has the shape of our purchase ids; anything else gets the resting-card text.
  */
 export function nextStepAgentCardBusy(blockingPurchaseId: unknown): string {
   if (typeof blockingPurchaseId === 'string' && PURCHASE_ID_SHAPE.test(blockingPurchaseId)) {
     return (
-      `Your own card is busy with your earlier purchase ${blockingPurchaseId}, which has not finished. Finish it, or ` +
-      'cancel it with cancel_purchase and that purchase_id, then call request_purchase again with the same details — ' +
-      'this purchase resumes. No money was held.'
+      "All of your cards are busy with your earlier purchases that haven't finished yet. Wait until one of them " +
+      'finishes (check with get_purchase_status), then request this purchase again. No money was held for this one.'
     )
   }
   return NEXT_STEP_AGENT_CARD_RESTING
