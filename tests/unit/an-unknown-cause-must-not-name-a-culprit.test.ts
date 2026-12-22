@@ -32,7 +32,7 @@ import { createCredentialTools } from '../../src/tools/credentials.js'
 import { createCatalogTools } from '../../src/tools/catalog.js'
 import { createSandboxTools } from '../../src/tools/sandbox.js'
 import { createCheckoutTools } from '../../src/tools/checkout.js'
-import { mapHttpError, UNKNOWN_CAUSE } from '../../src/errors.js'
+import { mapHttpError, NO_REPLY_WITH_KEY_FIX, UNKNOWN_CAUSE } from '../../src/errors.js'
 import type { ToolModule } from '../../src/types.js'
 
 // A port nothing listens on: every request fails to connect, so no tool can learn anything about
@@ -81,6 +81,10 @@ beforeAll(() => {
   handlers = Object.assign({}, ...modules.map((m) => m.handlers))
 })
 
+// The tools whose calls carry an idempotency key (SHAT-9503). Named here, not inferred, so a new keyed tool is a
+// decision someone writes down.
+const KEYED = new Set(['request_purchase'])
+
 describe('when the server never answered, no tool blames the caller', () => {
   test.each(CALLS)('%s', async (name, args) => {
     const handler = handlers[name]
@@ -92,7 +96,10 @@ describe('when the server never answered, no tool blames the caller', () => {
     const { error } = JSON.parse(text) as { error: { code: string; message: string; suggested_fix: string } }
 
     expect(error.message, `${name} wrote its own message for an unknown cause`).toBe(UNKNOWN_CAUSE.message)
-    expect(error.suggested_fix, `${name} wrote its own advice for an unknown cause`).toBe(UNKNOWN_CAUSE.suggested_fix)
+    // SHAT-9503: the one tool that sends an idempotency key answers with the advice that names it — the outcome of a
+    // keyed call with no reply is unknown, and «nothing has been judged» would be false there. Every other tool: the one text.
+    const fix = KEYED.has(name) ? NO_REPLY_WITH_KEY_FIX : UNKNOWN_CAUSE.suggested_fix
+    expect(error.suggested_fix, `${name} wrote its own advice for an unknown cause`).toBe(fix)
     // The code stays tool-specific: it is an identifier, not a claim about why.
     expect(error.code, `${name} lost its error code`).toBeTruthy()
   }, 20_000)
@@ -111,6 +118,13 @@ describe('the one unknown-cause text', () => {
 
   test('and says the thing that ends the retry loop — no reply came back', () => {
     expect(`${UNKNOWN_CAUSE.message} ${UNKNOWN_CAUSE.suggested_fix}`).toMatch(/no reply|did not complete/i)
+  })
+
+  test('the keyed advice does not put the request under suspicion either, and says no reply came back', () => {
+    for (const noun of ['merchant', 'amount', 'user details', 'valid', 'invalid']) {
+      expect(NO_REPLY_WITH_KEY_FIX.toLowerCase(), `the keyed text points at "${noun}"`).not.toContain(noun)
+    }
+    expect(NO_REPLY_WITH_KEY_FIX).toMatch(/no reply/i)
   })
 })
 

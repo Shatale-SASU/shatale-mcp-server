@@ -768,6 +768,24 @@ export const TIMED_OUT = {
 } as const
 
 /**
+ * The advice for "no reply came back" on a call that CARRIED an idempotency key (request_purchase, SHAT-9503).
+ *
+ * ⚠️ {@link UNKNOWN_CAUSE}'s advice is false here. "Nothing in the request has been judged" holds only if the request
+ * never reached the server, and a timeout or a lost connection cannot tell us that: the purchase may already exist.
+ * An agent that believes the old sentence retries without the key, or tells the person nothing was bought, and both
+ * can cost a second purchase. What ends that safely is the key we sent, which this error also carries: a repeat with
+ * it gets the same purchase back, not a new one.
+ *
+ * Only where no reply came back. Where the server DID answer (a ShataleApiError), its own advice stands.
+ */
+export const NO_REPLY_WITH_KEY_FIX =
+  'No reply arrived, so it is not known whether the purchase was made: the request may have reached the server ' +
+  'before the reply was lost. Retry with the idempotency_key from this error — you will get the same purchase ' +
+  'back, not a second one. Do not retry without it, and do not tell the person nothing was bought. If it keeps ' +
+  'failing, look at whether the API endpoint (SHATALE_API_URL) can be reached from here — the deployment, not ' +
+  'the call.'
+
+/**
  * Convert a CAUGHT error into a structured, leak-safe tool error result.
  *
  * ⚠️ THE SECOND ARGUMENT IS A CODE, NOT A DIAGNOSIS, AND THAT IS THE WHOLE POINT. SHAT-2678.
@@ -792,6 +810,10 @@ export function errorResult(err: unknown, code: string, sent?: { idempotency_key
   const error: StructuredError =
     err instanceof ShataleApiError ? err.toStructured() : { code, ...(timedOut ? TIMED_OUT : UNKNOWN_CAUSE) }
   // SHAT-9503: the key we sent, whatever the error — see StructuredError.idempotency_key for why it may be shown.
-  if (sent) error.idempotency_key = sent.idempotency_key
+  if (sent) {
+    error.idempotency_key = sent.idempotency_key
+    // No reply on a keyed call: the outcome is unknown, and the key is what makes a repeat safe — see NO_REPLY_WITH_KEY_FIX.
+    if (!(err instanceof ShataleApiError)) error.suggested_fix = NO_REPLY_WITH_KEY_FIX
+  }
   return jsonResult({ error }, true)
 }

@@ -1,6 +1,7 @@
 import { describe, test, expect, vi, afterEach } from 'vitest'
 import { ShataleClient } from '../../src/client.js'
 import { createPurchaseTools } from '../../src/tools/purchase.js'
+import { NO_REPLY_WITH_KEY_FIX, UNKNOWN_CAUSE } from '../../src/errors.js'
 
 /**
  * SHAT-9503. EACH request_purchase CALL HAS ITS OWN IDEMPOTENCY KEY.
@@ -184,5 +185,42 @@ describe('SHAT-9503: the key that was sent is shown to the agent', () => {
     expect(parsed((await callOnce(own)).result).idempotency_key).toBe('caller-key-shown-9503')
     const failed = await callOnce(own, () => new Response('{}', { status: 503 }))
     expect(errorOf(failed.result).idempotency_key).toBe('caller-key-shown-9503')
+  })
+})
+
+// The key alone is not enough: the ADVICE beside it must send the agent to it. On a keyed call with no reply the outcome
+// is unknown — the purchase may exist — so «nothing in the request has been judged, retry» is false and leads to a retry
+// without the key, or to telling the person nothing was bought.
+describe('SHAT-9503: with no reply, the advice sends the agent to the key it was given', () => {
+  const parsed = (result: { content: Array<{ text: string }> }) => JSON.parse(result.content[0].text) as Record<string, unknown>
+  const errorOf = (result: { content: Array<{ text: string }> }) => parsed(result).error as Record<string, unknown>
+  const noReply: Array<[string, () => never]> = [
+    ['a network error', () => { throw new TypeError('fetch failed') }],
+    ['a timeout', () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }) }],
+  ]
+
+  test.each(noReply)('%s: the advice is the keyed one, and names the key that is in the error', async (_name, answer) => {
+    const { result } = await callOnce(PURCHASE, answer)
+    const error = errorOf(result) as { suggested_fix?: string; idempotency_key?: string }
+    expect(error.suggested_fix, 'the advice beside the key is not the keyed one').toBe(NO_REPLY_WITH_KEY_FIX)
+    expect(error.suggested_fix).toContain('idempotency_key')
+    expect(error.suggested_fix, 'the advice still says nothing was judged').not.toBe(UNKNOWN_CAUSE.suggested_fix)
+    expect(error.suggested_fix?.toLowerCase()).not.toContain('nothing in the request has been judged')
+  })
+
+  test('the keyed advice says the same purchase comes back, and warns against both unsafe readings', () => {
+    expect(NO_REPLY_WITH_KEY_FIX).toMatch(/same purchase/i)
+    expect(NO_REPLY_WITH_KEY_FIX).toMatch(/not a second one/i)
+    expect(NO_REPLY_WITH_KEY_FIX).toMatch(/do not retry without it/i)
+    expect(NO_REPLY_WITH_KEY_FIX).toMatch(/do not tell the person nothing was bought/i)
+  })
+
+  test('where the server DID answer, its own advice stands — the keyed text is only for no reply', async () => {
+    for (const status of [422, 503]) {
+      const { result } = await callOnce(PURCHASE, () => new Response('{}', { status }))
+      const error = errorOf(result) as { suggested_fix?: string; idempotency_key?: string }
+      expect(error.idempotency_key, `${status}: the key is gone`).toBeTypeOf('string')
+      expect(error.suggested_fix, `${status}: the server's answer was overwritten by the no-reply advice`).not.toBe(NO_REPLY_WITH_KEY_FIX)
+    }
   })
 })
