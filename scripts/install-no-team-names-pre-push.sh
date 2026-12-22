@@ -15,7 +15,7 @@ case "$(cd "$(dirname "$list")" && pwd)/" in
 esac
 [ -r "$list" ] || { echo "the list $list cannot be read" >&2; exit 1; }
 # The list must be able to say no before its silence means anything (as the CI step checks).
-for planted in "Executed""-by: someone-1" "Co-Authored""-By: Claude <noreply@example.com>"; do
+for planted in "Executed""-by: someone-1" "Co-Authored""-By: Someone <noreply@example.com>"; do
   if ! printf '%s\n' "$planted" | grep -qiE -- "$(cat "$list")"; then
     echo "the list does not match a planted attribution line: it cannot refuse" >&2
     exit 1
