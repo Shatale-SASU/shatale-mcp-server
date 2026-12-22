@@ -37,10 +37,10 @@ const created: Answer = () =>
   })
 
 /** Calls request_purchase once with `input`; returns every body POSTed to /v1/purchases and the tool result. */
-async function callOnce(input: Record<string, unknown>, answer: Answer = created) {
+async function callOnce(input: Record<string, unknown>, answer: Answer = created, hosted = false) {
   const fetchMock = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => answer())
   vi.stubGlobal('fetch', fetchMock)
-  const tools = createPurchaseTools(new ShataleClient(BASE, 'sk_sandbox_each_call'), { isSandbox: true }).handlers
+  const tools = createPurchaseTools(new ShataleClient(BASE, 'sk_sandbox_each_call'), { isSandbox: true, hosted }).handlers
   const result = await tools.request_purchase({ ...input })
   const posts = fetchMock.mock.calls
     .filter(([url, init]) => String(url).endsWith('/v1/purchases') && init?.method === 'POST')
@@ -249,8 +249,20 @@ describe('SHAT-9503: with no reply, the advice sends the agent to the key it was
 describe('SHAT-9503: a call that sent nothing carries no key and no keyed advice', () => {
   const parsed = (result: { content: Array<{ text: string }> }) => result.content[0].text
 
-  test('refused input: no POST, and the answer names no key', async () => {
-    const { posts, result, fetchCalls } = await callOnce({ ...PURCHASE, amount: 4.555 })
+  // Both servers: the hosted one checks its input with a schema of its own (no person, no agent in it).
+  const HOSTED_PURCHASE = { merchant: PURCHASE.merchant, amount: PURCHASE.amount, currency: PURCHASE.currency, description: PURCHASE.description }
+  const servers = [
+    ['the local server', false, PURCHASE],
+    ['the hosted server', true, HOSTED_PURCHASE],
+  ] as const
+
+  test.each(servers)('%s: a well-formed purchase is sent — the grid below is not refusing everything', async (_n, hosted, base) => {
+    const { fetchCalls } = await callOnce({ ...base }, created, hosted)
+    expect(fetchCalls).toBe(1)
+  })
+
+  test.each(servers)('%s — refused input: no POST, and the answer names no key', async (_n, hosted, base) => {
+    const { posts, result, fetchCalls } = await callOnce({ ...base, amount: 4.555 }, created, hosted)
     expect(result.isError).toBe(true)
     expect(fetchCalls).toBe(0)
     expect(posts).toHaveLength(0)
@@ -260,7 +272,7 @@ describe('SHAT-9503: a call that sent nothing carries no key and no keyed advice
 
   const amounts = [4.555, 1.0001, 0.1 + 0.2, 4.5, 12.345, 1.2345, 99999.999, 0.005, 1e-7]
   const currencies = ['EUR', 'USD', 'JPY', 'KRW', 'BHD', 'KWD', 'CLF', 'eur']
-  test('every amount the wire body cannot carry is refused before the key is made', async () => {
+  test.each(servers)('%s: every amount the wire body cannot carry is refused before the key is made', async (_n, hosted, base) => {
     let throwing = 0
     for (const currency of currencies) {
       for (const amount of amounts) {
@@ -272,7 +284,7 @@ describe('SHAT-9503: a call that sent nothing carries no key and no keyed advice
         }
         if (!wireThrows) continue
         throwing++
-        const { result, fetchCalls } = await callOnce({ ...PURCHASE, amount, currency })
+        const { result, fetchCalls } = await callOnce({ ...base, amount, currency }, created, hosted)
         expect(fetchCalls, `${amount} ${currency}: sent though the wire body cannot be built`).toBe(0)
         expect(parsed(result), `${amount} ${currency}: a key for a call that sent nothing`).not.toContain('idempotency_key')
       }
