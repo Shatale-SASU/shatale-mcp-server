@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, afterEach } from 'vitest'
-import { ShataleClient } from '../../src/client.js'
+import { ShataleClient, toPurchaseWireBody } from '../../src/client.js'
 import { createPurchaseTools } from '../../src/tools/purchase.js'
 import { NO_REPLY_WITH_KEY_FIX, UNKNOWN_CAUSE } from '../../src/errors.js'
 
@@ -215,12 +215,69 @@ describe('SHAT-9503: with no reply, the advice sends the agent to the key it was
     expect(NO_REPLY_WITH_KEY_FIX).toMatch(/do not tell the person nothing was bought/i)
   })
 
-  test('where the server DID answer, its own advice stands — the keyed text is only for no reply', async () => {
-    for (const status of [422, 503]) {
+  test.each([500, 502, 503, 504])('a %i says nothing about the purchase — a proxy\'s 502/504 is a lost reply: the keyed advice', async status => {
+    const { posts, result } = await callOnce(PURCHASE, () => new Response('<html>bad gateway</html>', { status }))
+    const error = errorOf(result) as { code?: string; suggested_fix?: string; idempotency_key?: string }
+    expect(error.code).toBe('upstream_error')
+    expect(error.idempotency_key, `${status}: the key is not the one sent`).toBe(posts[0].idempotency_key)
+    expect(error.suggested_fix, `${status}: «retry shortly» with no key is left beside the key`).toBe(NO_REPLY_WITH_KEY_FIX)
+  })
+
+  test('a 2xx whose body cannot be read says nothing about the purchase either: the keyed advice', async () => {
+    const { posts, result } = await callOnce(PURCHASE, () => new Response('{"purchase_id": "pur_', { status: 201 }))
+    const error = errorOf(result) as { suggested_fix?: string; idempotency_key?: string }
+    expect(error.idempotency_key).toBe(posts[0].idempotency_key)
+    expect(error.suggested_fix).toBe(NO_REPLY_WITH_KEY_FIX)
+  })
+
+  test('where the server answered with a reason, its own advice stands — the keyed text is not put over it', async () => {
+    for (const status of [400, 401, 403, 404, 409, 422, 429]) {
       const { result } = await callOnce(PURCHASE, () => new Response('{}', { status }))
       const error = errorOf(result) as { suggested_fix?: string; idempotency_key?: string }
       expect(error.idempotency_key, `${status}: the key is gone`).toBeTypeOf('string')
       expect(error.suggested_fix, `${status}: the server's answer was overwritten by the no-reply advice`).not.toBe(NO_REPLY_WITH_KEY_FIX)
     }
+  })
+})
+
+/**
+ * No POST, no key. A key in an error tells the agent «this may have gone out; repeat with it» — false for a call
+ * that never sent anything. Two ways to fail before the POST: the input is refused, or the wire body cannot be
+ * built. The second throws inside the try that attaches the key, so it is safe only because the input check refuses
+ * the same amounts first; the grid below holds that, instead of the code's shape.
+ */
+describe('SHAT-9503: a call that sent nothing carries no key and no keyed advice', () => {
+  const parsed = (result: { content: Array<{ text: string }> }) => result.content[0].text
+
+  test('refused input: no POST, and the answer names no key', async () => {
+    const { posts, result, fetchCalls } = await callOnce({ ...PURCHASE, amount: 4.555 })
+    expect(result.isError).toBe(true)
+    expect(fetchCalls).toBe(0)
+    expect(posts).toHaveLength(0)
+    expect(parsed(result)).not.toContain('idempotency_key')
+    expect(parsed(result)).not.toContain(NO_REPLY_WITH_KEY_FIX)
+  })
+
+  const amounts = [4.555, 1.0001, 0.1 + 0.2, 4.5, 12.345, 1.2345, 99999.999, 0.005, 1e-7]
+  const currencies = ['EUR', 'USD', 'JPY', 'KRW', 'BHD', 'KWD', 'CLF', 'eur']
+  test('every amount the wire body cannot carry is refused before the key is made', async () => {
+    let throwing = 0
+    for (const currency of currencies) {
+      for (const amount of amounts) {
+        let wireThrows = false
+        try {
+          toPurchaseWireBody({ ...PURCHASE, amount, currency } as never, false)
+        } catch {
+          wireThrows = true
+        }
+        if (!wireThrows) continue
+        throwing++
+        const { result, fetchCalls } = await callOnce({ ...PURCHASE, amount, currency })
+        expect(fetchCalls, `${amount} ${currency}: sent though the wire body cannot be built`).toBe(0)
+        expect(parsed(result), `${amount} ${currency}: a key for a call that sent nothing`).not.toContain('idempotency_key')
+      }
+    }
+    // Positive control: the grid does reach the wire refusal, or this test would hold vacuously.
+    expect(throwing).toBeGreaterThan(5)
   })
 })

@@ -15,10 +15,12 @@ History before 2.1.2 is in git history (the former CHANGELOG.md).
   — the one made for the call or the caller's own — now comes back as `idempotency_key` in the answer and in the
   error, whatever went wrong after it was made (a network error, a timeout, a 5xx, a refusal); a key in the API's
   answer does not replace it. An agent that repeats a purchase after a network error or a timeout passes that key and
-  gets the same purchase back. When no reply arrived at all (a network error or a timeout), the error's
+  gets the same purchase back. When no reply arrived that says what happened (a network error, a timeout, a 5xx
+  — a 502 or 504 from a proxy is a lost reply too — or an answer that could not be read), the error's
   `suggested_fix` now says so: it is not known whether the purchase was made, retry with that `idempotency_key` to
   get the same purchase back, do not retry without it, and do not tell the person nothing was bought. Where the API
-  did answer, its own advice is kept. (SHAT-9503)
+  answered with a reason, its own advice is kept. A call refused before anything was sent carries no key.
+  (SHAT-9503)
 - **Every tool says whether it reaches beyond Shatale.** Each tool now carries `openWorldHint` next to `readOnlyHint` and
   `destructiveHint`: `true` for `request_purchase`, `reveal_card`, `request_temporary_credentials` and
   `get_credential_emails` — what they do or return lives at a shop — and `false` for every other tool. Some plugin

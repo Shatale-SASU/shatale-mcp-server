@@ -776,11 +776,14 @@ export const TIMED_OUT = {
  * can cost a second purchase. What ends that safely is the key we sent, which this error also carries: a repeat with
  * it gets the same purchase back, not a new one.
  *
- * Only where no reply came back. Where the server DID answer (a ShataleApiError), its own advice stands.
+ * Where no reply came back, and where the reply says nothing about the purchase: a 5xx (`upstream_error`) — a 502 or
+ * 504 from a proxy in front of the API is a lost reply under another name — and a 2xx whose body could not be read.
+ * Where the server DID answer with a reason (any other ShataleApiError), its own advice stands.
  */
 export const NO_REPLY_WITH_KEY_FIX =
-  'No reply arrived, so it is not known whether the purchase was made: the request may have reached the server ' +
-  'before the reply was lost. Retry with the idempotency_key from this error — you will get the same purchase ' +
+  'No reply arrived that says what happened — the connection failed, the call timed out, the server failed (HTTP ' +
+  '5xx) or its answer could not be read — so it is not known whether the purchase was made: the request may have ' +
+  'reached the server. Retry with the idempotency_key from this error — you will get the same purchase ' +
   'back, not a second one. Do not retry without it, and do not tell the person nothing was bought. If it keeps ' +
   'failing, look at whether the API endpoint (SHATALE_API_URL) can be reached from here — the deployment, not ' +
   'the call.'
@@ -812,8 +815,9 @@ export function errorResult(err: unknown, code: string, sent?: { idempotency_key
   // SHAT-9503: the key we sent, whatever the error — see StructuredError.idempotency_key for why it may be shown.
   if (sent) {
     error.idempotency_key = sent.idempotency_key
-    // No reply on a keyed call: the outcome is unknown, and the key is what makes a repeat safe — see NO_REPLY_WITH_KEY_FIX.
-    if (!(err instanceof ShataleApiError)) error.suggested_fix = NO_REPLY_WITH_KEY_FIX
+    // No reply that says what happened, on a keyed call: the outcome is unknown, and the key is what makes a repeat
+    // safe — see NO_REPLY_WITH_KEY_FIX. A 5xx counts: it says nothing about the purchase.
+    if (!(err instanceof ShataleApiError) || err.code === 'upstream_error') error.suggested_fix = NO_REPLY_WITH_KEY_FIX
   }
   return jsonResult({ error }, true)
 }
