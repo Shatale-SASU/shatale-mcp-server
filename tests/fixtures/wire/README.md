@@ -18,8 +18,8 @@ npx vitest run tests/e2e/wire-fixtures.test.ts                         # now it 
 The regeneration run fails deliberately: a test that rewrites its own expectation and
 reports green in the same run is not a test.
 
-`idempotency_key` values are replaced with `<derived-string>` — they are derived from the
-input or from a clock bucket, so the value is not the contract; its presence and type are.
+`idempotency_key` values are replaced with `<derived-string>` — they are new for each call
+(purchases) or derived from a clock bucket or the target, so the value is not the contract; its presence and type are.
 
 ## Why this exists
 

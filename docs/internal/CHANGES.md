@@ -9,6 +9,22 @@ History before 2.1.2 is in git history (the former CHANGELOG.md).
   `cancel_deferred_try_later` (409) by name, with what Shatale said for the person: nothing was cancelled, the
   purchase is still active, and the same cancel can go through in a few minutes. It used to reach the agent as the
   generic `API request failed (HTTP 409)`, which reads as a final refusal. (SHAT-9459)
+- **A second, identical purchase is a new purchase, not a replay of the first.** When the caller passes no
+  `idempotency_key`, `request_purchase` no longer derives one from the purchase's fields: it makes a new random key for
+  each call (same `mcp-` shape). A key derived from the fields made the same order placed again days later return the
+  earlier purchase instead of creating one. A caller's own `idempotency_key` is still sent as it is, so a caller that
+  retries with the same key still gets the same purchase. A call is sent once; nothing is retried inside it.
+  Compatibility: an agent that calls `request_purchase` again without a key after an answer it did not receive is no
+  longer de-duplicated by this server — duplicates sent close together are caught by the API. The key that was sent
+  — the one made for the call or the caller's own — now comes back as `idempotency_key` in the answer and in the
+  error, whatever went wrong after it was made (a network error, a timeout, a 5xx, a refusal); a key in the API's
+  answer does not replace it. An agent that repeats a purchase after a network error or a timeout passes that key and
+  gets the same purchase back. When no reply arrived that says what happened (a network error, a timeout, a 5xx
+  — a 502 or 504 from a proxy is a lost reply too — or an answer that could not be read), the error's
+  `suggested_fix` now says so: it is not known whether the purchase was made, retry with that `idempotency_key` to
+  get the same purchase back, do not retry without it, and do not tell the person nothing was bought. Where the API
+  answered with a reason, its own advice is kept. A call refused before anything was sent carries no key.
+  (SHAT-9503)
 - **Every tool says whether it reaches beyond Shatale.** Each tool now carries `openWorldHint` next to `readOnlyHint` and
   `destructiveHint`: `true` for `request_purchase`, `reveal_card`, `request_temporary_credentials` and
   `get_credential_emails` — what they do or return lives at a shop — and `false` for every other tool. Some plugin

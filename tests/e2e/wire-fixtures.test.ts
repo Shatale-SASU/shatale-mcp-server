@@ -56,7 +56,7 @@ interface WireFixture {
 }
 
 /**
- * Idempotency keys are derived from a clock bucket (credentials) or from the input
+ * Idempotency keys are derived from a clock bucket (credentials) or new for each call
  * (purchases), so the VALUE is not the contract — its presence and its type are. Pinning
  * the literal would make the fixture rot hourly and teach everyone to regenerate on red,
  * which is how a fixture stops being read.

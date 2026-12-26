@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import type { PurchaseInput, CredentialInput, SandboxAuthInput } from './types.js'
 import { VERSION as CLIENT_VERSION } from './version.js'
 import { mapHttpError, extractRequestId, extractForwardedCode, extractPersonMessage, forwardedRefusal, extractShippingAddressCode, extractOpenUrlAction, extractCheckoutIdentityCode, SHIPPING_ADDRESS_404, CHECKOUT_IDENTITY_404, CHECKOUT_IDENTITY_NOT_FOUND_FIX_SUFFIX, SHIPPING_NOT_REQUIRED, SHIPPING_ADDRESS_UNRECOGNISED, ShataleApiError, BUILT_IN_MCC_NOTE, type RequestAddressing, type KeyKind } from './errors.js'
@@ -58,49 +58,39 @@ export function describeErrorChain(err: unknown, maxDepth = 5): string {
 }
 
 /**
- * SHAT-1682: derive a STABLE idempotency key from the purchase's identifying
- * fields, so an LLM (or transport) that retries the same logical `request_purchase`
- * — e.g. after the 30s fetch timeout below — reuses the same key and the backend
- * de-dups instead of charging twice. A per-call `randomUUID()` did the opposite:
- * every retry got a fresh key and became a SECOND real purchase (the money-out
- * "intent-first / stable key" lesson). Callers who genuinely want to repeat an
- * identical purchase must pass an explicit `idempotency_key` to differentiate.
+ * SHAT-9503. The idempotency key of a request_purchase call that brings none of its own: NEW for each call, random.
+ *
+ * ⚠️ IT WAS DERIVED FROM THE PURCHASE'S FIELDS (SHAT-1682), AND THAT WAS THE DEFECT. The API finds a purchase by
+ * (agent, idempotency key) with no time limit, so a key derived from the fields turned a legitimate second, identical
+ * purchase — the same order next week — into a replay of the first one. The key now names one call, not one
+ * purchase; duplicates sent close together are the API's to catch.
+ *
+ * ⚠️ ONE CALL, ONE KEY, ONE REQUEST. toPurchaseWireBody makes the key once per call and request() sends it once: there
+ * is no retry inside a call. A caller that wants its own retry to be recognised passes its own idempotency_key and
+ * sends the same one again; that key always wins.
+ *
+ * Same shape as before ('mcp-' and 32 hex characters), so nothing that reads the key sees another format.
  */
+export function newPurchaseIdempotencyKey(): string {
+  return 'mcp-' + randomBytes(16).toString('hex')
+}
+
 /**
  * A stable idempotency key for an operation identified by its target, not by its payload.
  *
- * ⚠️ DETERMINISTIC, NOT RANDOM, FOR THE SAME REASON AS deriveIdempotencyKey ABOVE. A per-call
- * `randomUUID()` gives every retry a fresh key, so a transport retry or an LLM repeating itself
- * becomes a SECOND real effect — the exact defect SHAT-1682 fixed for purchases. Keyed on the
- * operation and its target, a retry of "approve purchase X" is the same intent and de-dups, while
- * "approve purchase Y" is a different key.
+ * ⚠️ DETERMINISTIC, NOT RANDOM. A per-call random key gives every retry a fresh key, so a transport
+ * retry or an LLM repeating itself becomes a SECOND real effect. Keyed on the operation and its
+ * target, a retry of "approve purchase X" is the same intent and de-dups, while "approve purchase Y"
+ * is a different key.
  *
  * ⚠️ AND THAT IS THE RIGHT CHOICE ONLY BECAUSE THESE OPERATIONS ARE ADDRESSED, NOT CREATED. Each
  * names a row that already exists (a purchase, a user), so repeating the call can only ever mean
- * "do that same thing again". request_purchase is different — it CREATES — which is why it hashes
- * the whole purchase and lets a caller pass an explicit key to repeat one deliberately.
+ * "do that same thing again". request_purchase is different — it CREATES, and two identical
+ * purchases can both be meant — which is why its key is new for each call
+ * (newPurchaseIdempotencyKey) and a caller passes an explicit key to have a repeat recognised.
  */
 export function deriveOperationKey(operation: string, ...targets: string[]): string {
   const canonical = JSON.stringify([operation, ...targets])
-  return 'mcp-' + createHash('sha256').update(canonical).digest('hex').slice(0, 32)
-}
-
-export function deriveIdempotencyKey(input: PurchaseInput, amountCents: number): string {
-  // JSON.stringify (not a space-join): fields can contain spaces, so a delimiter
-  // join lets two DIFFERENT purchases canonicalize to the same string and collide
-  // onto one key (e.g. merchant="nike 4999 EUR" vs description carrying "4999 EUR").
-  const parts: unknown[] = [
-    input.publisher_user_id,
-    input.agent_id,
-    input.merchant,
-    amountCents,
-    input.currency,
-    input.description,
-  ]
-  // SHAT-6291: the same purchase with and without delivery is a different purchase, so it must not
-  // share a key. Appended ONLY when true: every key derived before 1.5.0 stays byte-identical.
-  if (input.requires_shipping === true) parts.push('requires_shipping')
-  const canonical = JSON.stringify(parts)
   return 'mcp-' + createHash('sha256').update(canonical).digest('hex').slice(0, 32)
 }
 
@@ -116,8 +106,8 @@ export function toPurchaseWireBody(
 ): Record<string, unknown> {
   // SHAT-9284: in the currency's minor unit (JPY 5790 → 5790, BHD 1.234 → 1234, EUR 12.34 → 1234), not ×100 for
   // every currency. request_purchase refuses such an amount before it gets here; this refusal is for any other caller,
-  // so that no path rounds an amount the agent did not mean. For a two-decimal currency the figure — and so the
-  // derived idempotency key — is the one the ×100 rule gave.
+  // so that no path rounds an amount the agent did not mean. For a two-decimal currency the figure is the one the ×100
+  // rule gave.
   const minor = toMinorUnits(Number(input.amount), input.currency)
   if (!minor.ok) {
     throw new Error(`amount ${input.amount} cannot be expressed in the minor unit of ${normaliseCurrency(input.currency)}`)
@@ -135,10 +125,9 @@ export function toPurchaseWireBody(
   // SHAT-6291: a flag only. The API refuses address keys on this route (400), so none is ever built
   // here. Omitted when the caller did not say, so a 1.4.0-shaped call is byte-identical on the wire.
   if (input.requires_shipping !== undefined) body.requires_shipping = input.requires_shipping
-  // Explicit caller key wins; otherwise a DETERMINISTIC key (not random) so
-  // retries of the same logical purchase de-dup rather than double-charge.
+  // Explicit caller key wins; otherwise a new key for this call (SHAT-9503, newPurchaseIdempotencyKey).
   if (input.idempotency_key) body.idempotency_key = input.idempotency_key
-  else if (generateIdempotencyKey) body.idempotency_key = deriveIdempotencyKey(input, amountCents)
+  else if (generateIdempotencyKey) body.idempotency_key = newPurchaseIdempotencyKey()
   return body
 }
 

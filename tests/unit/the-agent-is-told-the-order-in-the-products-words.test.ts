@@ -203,8 +203,9 @@ describe('next_step on request_purchase', () => {
       description: 'next step',
     })
     const got = JSON.parse(res.content[0].text)
-    expect(got).toEqual({ ...sent, note: SECOND_PURCHASE_AT_SHOP_NOTE, next_step: NEXT_AWAIT })
-    expect(Object.keys(got)).toEqual([...Object.keys(sent), 'note', 'next_step'])
+    // SHAT-9503: the key that went out comes last, after next_step.
+    expect(got).toEqual({ ...sent, note: SECOND_PURCHASE_AT_SHOP_NOTE, next_step: NEXT_AWAIT, idempotency_key: expect.stringMatching(/^mcp-[0-9a-f]{32}$/) })
+    expect(Object.keys(got)).toEqual([...Object.keys(sent), 'note', 'next_step', 'idempotency_key'])
   })
 })
 

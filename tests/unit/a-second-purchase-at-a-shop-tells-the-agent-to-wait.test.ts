@@ -29,7 +29,11 @@ async function requestPurchaseAnswering(body: Record<string, unknown>): Promise<
   })
   expect(result.isError).not.toBe(true)
   expect(result.content).toHaveLength(1)
-  return JSON.parse(result.content[0].text) as Record<string, unknown>
+  // SHAT-9503: every answer also carries the key that went out, last. Held in
+  // each-request-purchase-call-has-its-own-key.test.ts; taken off here so this file reads the API's answer.
+  const { idempotency_key, ...rest } = JSON.parse(result.content[0].text) as Record<string, unknown>
+  expect(idempotency_key).toMatch(/^mcp-[0-9a-f]{32}$/)
+  return rest
 }
 
 const answer = (extra: Record<string, unknown>) => ({
