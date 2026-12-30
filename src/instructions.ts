@@ -4,7 +4,7 @@
  * It does not say that nothing was paid: the card may have been revealed earlier, and then this server cannot know.
  */
 export const CANNOT_TYPE_THE_CARD =
-  "If you can't type a card number into the shop's form, don't call reveal_card. Tell the person that you can't enter " +
+  "If you can't type a card number into the payment form, don't call reveal_card. Tell the person that you can't enter " +
   "the card, so this purchase can't be finished here. Offer to cancel it with cancel_purchase, which releases the hold."
 
 /**

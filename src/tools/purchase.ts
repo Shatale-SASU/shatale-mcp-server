@@ -284,7 +284,7 @@ export const NEXT_STEP_PAY_IF_NOT_PAID =
   "If you haven't submitted payment for this purchase yet: fill the shop's form with get_checkout_customer and " +
   'get_checkout_cardholder, check the total, then reveal_card and pay once. ' +
   CANNOT_TYPE_THE_CARD +
-  ' If you have submitted it, or aren\'t ' +
+  ' If you have submitted the payment, or aren\'t ' +
   'sure, do not pay again: check the shop\'s page and call get_purchase_status. After you pay, the status can stay ' +
   'payment_ready for hours or days until the shop collects the money; that does not mean the payment failed.'
 export const NEXT_STEP_STILL_WAITING =
