@@ -5,6 +5,9 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **An agent that cannot type the card no longer sends the person to the app for it.** Beside "this purchase can't be
+  finished here", the instructions on connect, the description of `request_purchase`, the pay step in `next_step` and
+  the Hermes example now say that the Shatale app does not show the card for a purchase. Text only. (SHAT-9775)
 
 ## [2.4.0] — 2026-12-30
 - **The package names itself for the official MCP Registry.** `mcpName` in `package.json` and `name` in `server.json` are

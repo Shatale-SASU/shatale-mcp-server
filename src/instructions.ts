@@ -2,10 +2,14 @@
  * SHAT-9775. For an agent that cannot type a card number into a form (some browser agents are not allowed to), in the
  * product's words, byte for byte. Said BEFORE reveal_card, so the card is not revealed to an agent that cannot use it.
  * It does not say that nothing was paid: the card may have been revealed earlier, and then this server cannot know.
+ * And it forbids one wrong piece of advice, seen in testing: sending the person to the Shatale app for the card. The app
+ * does not show the card of a purchase, so they would look for something that is not there.
  */
 export const CANNOT_TYPE_THE_CARD =
   "If you can't type a card number into the payment form, don't call reveal_card. Tell the person that you can't enter " +
-  "the card, so this purchase can't be finished here. Offer to cancel it with cancel_purchase, which releases the hold."
+  "the card, so this purchase can't be finished here. Don't tell them to open the card in the Shatale app and type it " +
+  "in themselves: the app doesn't show the card for a purchase. Offer to cancel it with cancel_purchase, which releases " +
+  "the hold."
 
 /**
  * SHAT-9099. What this server tells the agent when it connects — `instructions` in the answer to `initialize` — in
