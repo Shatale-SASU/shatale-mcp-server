@@ -1,3 +1,4 @@
+import { CANNOT_TYPE_THE_CARD } from '../instructions.js'
 import { z } from 'zod'
 import { DEFAULT_REQUEST_TIMEOUT_MS, newPurchaseIdempotencyKey, type ShataleClient } from '../client.js'
 import type { ToolModule } from '../types.js'
@@ -227,7 +228,9 @@ export function secondPurchaseAtShopReason(shopName: string): string {
 export const REQUEST_PURCHASE_ORDER =
   'Start here to buy something for the person. A purchase goes: request_purchase → await_purchase_approval (the ' +
   "person answers in the Shatale app) → the shop's form from get_checkout_customer and get_checkout_cardholder → " +
-  'the total checked → reveal_card → one payment. After a shop error the payment may already have gone through, and ' +
+  'the total checked → reveal_card → one payment. ' +
+  CANNOT_TYPE_THE_CARD +
+  ' After a shop error the payment may already have gone through, and ' +
   'paying again would charge twice; get_purchase_status shows where the purchase stands. '
 
 /** await_purchase_approval on still_waiting (SHAT-9099, SHAT-9253; the product's words byte for byte). */
@@ -279,7 +282,9 @@ export const NEXT_STEP_AWAIT_APPROVAL =
  */
 export const NEXT_STEP_PAY_IF_NOT_PAID =
   "If you haven't submitted payment for this purchase yet: fill the shop's form with get_checkout_customer and " +
-  'get_checkout_cardholder, check the total, then reveal_card and pay once. If you have submitted it, or aren\'t ' +
+  'get_checkout_cardholder, check the total, then reveal_card and pay once. ' +
+  CANNOT_TYPE_THE_CARD +
+  ' If you have submitted the payment, or aren\'t ' +
   'sure, do not pay again: check the shop\'s page and call get_purchase_status. After you pay, the status can stay ' +
   'payment_ready for hours or days until the shop collects the money; that does not mean the payment failed.'
 export const NEXT_STEP_STILL_WAITING =

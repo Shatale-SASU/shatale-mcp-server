@@ -5,6 +5,9 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **An agent that cannot type a card number is told what to do instead.** The instructions on connect, the
+  description of `request_purchase` and the pay step in `next_step` now say: do not call `reveal_card`, tell the
+  person the purchase cannot be finished here, and offer to cancel it with `cancel_purchase`, which releases the hold. Text only. (SHAT-9775)
 - **A cancel that cannot finish right now is said as such.** `cancel_purchase` now hands on the API's
   `cancel_deferred_try_later` (409) by name, with what Shatale said for the person: nothing was cancelled, the
   purchase is still active, and the same cancel can go through in a few minutes. It used to reach the agent as the

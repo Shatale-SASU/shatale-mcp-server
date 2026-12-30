@@ -1,4 +1,13 @@
 /**
+ * SHAT-9775. For an agent that cannot type a card number into a form (some browser agents are not allowed to), in the
+ * product's words, byte for byte. Said BEFORE reveal_card, so the card is not revealed to an agent that cannot use it.
+ * It does not say that nothing was paid: the card may have been revealed earlier, and then this server cannot know.
+ */
+export const CANNOT_TYPE_THE_CARD =
+  "If you can't type a card number into the payment form, don't call reveal_card. Tell the person that you can't enter " +
+  "the card, so this purchase can't be finished here. Offer to cancel it with cancel_purchase, which releases the hold."
+
+/**
  * SHAT-9099. What this server tells the agent when it connects — `instructions` in the answer to `initialize` — in
  * the product's words, byte for byte: the order of a purchase, and that the person answers in
  * Shatale, not to the agent.
@@ -14,7 +23,9 @@ export const PURCHASE_INSTRUCTIONS =
   "changes. The person answers in Shatale, so don't ask them to write to you. 3) Fill the shop's form with " +
   'get_checkout_customer (name and email of the person), get_checkout_cardholder (cardholder and billing address) ' +
   "and, if something is delivered, get_shipping_address. Don't ask the person for what Shatale gives you. 4) Check " +
-  'that the total and any monthly option match what the person asked for. 5) reveal_card, then pay once. After that the ' +
+  'that the total and any monthly option match what the person asked for. ' +
+  CANNOT_TYPE_THE_CARD +
+  ' 5) reveal_card, then pay once. After that the ' +
   "status can stay payment_ready until the shop collects the money: don't pay again. Never write the card details " +
   "in a message. 6) If the shop shows an error, stop, call get_purchase_status and tell the " +
   "person. Don't pay again or start a new purchase unless they ask."
@@ -26,6 +37,7 @@ export const TOOLS_THE_INSTRUCTIONS_NAME = [
   'get_checkout_customer',
   'get_checkout_cardholder',
   'get_shipping_address',
+  'cancel_purchase',
   'reveal_card',
   'get_purchase_status',
 ] as const
