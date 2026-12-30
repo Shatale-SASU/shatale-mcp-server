@@ -228,7 +228,9 @@ export function secondPurchaseAtShopReason(shopName: string): string {
 export const REQUEST_PURCHASE_ORDER =
   'Start here to buy something for the person. A purchase goes: request_purchase → await_purchase_approval (the ' +
   "person answers in the Shatale app) → the shop's form from get_checkout_customer and get_checkout_cardholder → " +
-  'the total checked → reveal_card → one payment. After a shop error the payment may already have gone through, and ' +
+  'the total checked → reveal_card → one payment. ' +
+  CANNOT_TYPE_THE_CARD +
+  ' After a shop error the payment may already have gone through, and ' +
   'paying again would charge twice; get_purchase_status shows where the purchase stands. '
 
 /** await_purchase_approval on still_waiting (SHAT-9099, SHAT-9253; the product's words byte for byte). */
