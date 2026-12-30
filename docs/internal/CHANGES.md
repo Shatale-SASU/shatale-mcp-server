@@ -5,6 +5,11 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+
+## [2.4.0] — 2026-12-30
+- **The package names itself for the official MCP Registry.** `mcpName` in `package.json` and `name` in `server.json` are
+  now `com.shatale/shatale-mcp-server`, and `server.json` lists the hosted server, `https://mcp.shatale.com`, beside
+  the npm package. The npm package name is unchanged.
 - **An agent that cannot type a card number is told what to do instead.** The instructions on connect, the
   description of `request_purchase` and the pay step in `next_step` now say: do not call `reveal_card`, tell the
   person the purchase cannot be finished here, and offer to cancel it with `cancel_purchase`, which releases the hold. Text only. (SHAT-9775)
