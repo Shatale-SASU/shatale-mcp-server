@@ -5,6 +5,10 @@ you would for a public reader — no card-lifecycle mechanics, limits, issuer in
 History before 2.1.2 is in git history (the former CHANGELOG.md).
 
 ## [Unreleased]
+- **A card made without a question no longer reads as a person who has not answered.** `await_purchase_approval` now
+  names the API's new reason `not_required_getting_card` on `still_waiting`: no approval is needed and the card is
+  being prepared. `next_step` says to call again now and to ask the person nothing. An API that does not send the
+  reason answers as before. (SHAT-9795)
 - **An agent that cannot type the card no longer sends the person to the app for it.** Beside "this purchase can't be
   finished here", the instructions on connect, the description of `request_purchase`, the pay step in `next_step` and
   the Hermes example now say that the Shatale app does not show the card for a purchase. Text only. (SHAT-9775)

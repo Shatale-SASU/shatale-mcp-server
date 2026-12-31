@@ -243,6 +243,10 @@ export const AWAIT_STILL_WAITING_SENTENCE =
 export const AWAIT_APPROVED_GETTING_CARD_SENTENCE =
   'With reason approved_getting_card, the person has already approved and the card is being prepared.'
 
+/** The same for a purchase the person was never asked about (SHAT-9795). */
+export const AWAIT_NOT_REQUIRED_GETTING_CARD_SENTENCE =
+  'With reason not_required_getting_card, no approval is needed and the card is being prepared.'
+
 /**
  * SHAT-9099. `next_step` beside the API's answer: what to do now, in the product's words, byte for byte. Only where
  * the answer leaves one thing to do — none for declined, expired, ended, or an outcome this release does not know.
@@ -312,22 +316,34 @@ export const NEXT_STEP_CARD_TAKES_LONGER =
   'The person approved, but the card is taking longer than usual. Keep calling await_purchase_approval; ' +
   "don't ask the person to approve again."
 
+/**
+ * SHAT-9795. still_waiting with reason not_required_getting_card: nobody was asked and the card is being made. No
+ * length of time in it: a card made for the purchase can take minutes. Byte for byte.
+ */
+export const NEXT_STEP_NO_APPROVAL_CARD_BEING_PREPARED =
+  'No approval is needed. Shatale is getting the card ready. Call await_purchase_approval again now. ' +
+  "Don't ask the person anything."
+
 /** From this long on, a card being prepared is "taking longer than usual" (owner's word, SHAT-9099). */
 export const CARD_TAKES_LONGER_MS = 60_000
 
 /** still_waiting reason: the person approved and the card is being prepared (shatale-api, SHAT-9099). */
 export const REASON_APPROVED_GETTING_CARD = 'approved_getting_card'
 
+/** still_waiting reason: no question was put to the person and the card is being prepared (shatale-api, SHAT-9795). */
+export const REASON_NOT_REQUIRED_GETTING_CARD = 'not_required_getting_card'
+
 /**
  * Which wait a still_waiting answer is. The API says still_waiting for more than one thing:
  *   person — no reason, purchase pending_approval: the question is open and the person has not answered;
  *   card   — reason approved_getting_card: the person said yes, the card is being made (seconds);
+ *   card_unasked — reason not_required_getting_card: nobody was asked, the card is being made;
  *   other  — anything else: a requirement not met yet (created, onboarding_required, kyc_required, …), an email the
  *            agent has to send (blocked / user_hint_email_required), a reason this release does not know. Nobody is
  *            being waited for there, so no count of time is said (owner, 11.12: "в остальных случаях не должно быть
  *            никаких минут").
  */
-export type StillWaitingKind = 'person' | 'card' | 'other'
+export type StillWaitingKind = 'person' | 'card' | 'card_unasked' | 'other'
 
 function purchaseFieldOf(result: { purchase?: unknown }, key: string): unknown {
   const p = result.purchase
@@ -337,6 +353,7 @@ function purchaseFieldOf(result: { purchase?: unknown }, key: string): unknown {
 export function stillWaitingKindOf(result: { outcome: string; reason?: unknown; purchase?: unknown }): StillWaitingKind | undefined {
   if (result.outcome !== 'still_waiting') return undefined
   if (result.reason === REASON_APPROVED_GETTING_CARD) return 'card'
+  if (result.reason === REASON_NOT_REQUIRED_GETTING_CARD) return 'card_unasked'
   if (result.reason === undefined && purchaseFieldOf(result, 'status') === 'pending_approval') return 'person'
   return 'other'
 }
@@ -501,7 +518,7 @@ export function withRequestNextStep(result: unknown, shopName?: string): unknown
  * The answer of await_purchase_approval with `next_step` after the API's own keys — every key the API wrote,
  * `reason` among them, is kept as written. still_waiting: call again now, said for its kind (StillWaitingKind): the
  * person's wait with its count of seconds; the card's in seconds, or as taking longer once `cardWaitMs` (trackCardWait)
- * reaches CARD_TAKES_LONGER_MS; any other with no time at all. approved: the conditional pay step, only when the
+ * reaches CARD_TAKES_LONGER_MS; the card's nobody was asked about, with no time; any other with no time at all. approved: the conditional pay step, only when the
  * purchase in the answer leaves one (leavesAPayStep). Nothing on any other outcome.
  */
 export function withAwaitNextStep<T extends { outcome: string; reason?: unknown; purchase?: unknown }>(
@@ -514,6 +531,7 @@ export function withAwaitNextStep<T extends { outcome: string; reason?: unknown;
     const longer = cardWaitMs !== undefined && cardWaitMs >= CARD_TAKES_LONGER_MS
     return { ...result, next_step: longer ? NEXT_STEP_CARD_TAKES_LONGER : NEXT_STEP_CARD_BEING_PREPARED }
   }
+  if (kind === 'card_unasked') return { ...result, next_step: NEXT_STEP_NO_APPROVAL_CARD_BEING_PREPARED }
   if (kind === 'person') {
     const n = (result as { waited_seconds?: unknown }).waited_seconds
     const counted = typeof n === 'number' && Number.isInteger(n) && n >= 0
@@ -669,6 +687,8 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
           AWAIT_STILL_WAITING_SENTENCE +
           ' ' +
           AWAIT_APPROVED_GETTING_CARD_SENTENCE +
+          ' ' +
+          AWAIT_NOT_REQUIRED_GETTING_CARD_SENTENCE +
           ' ended means there will be no answer: the purchase was ' +
           'cancelled, abandoned or failed, its payment hold expired, or it was stopped without the person ' +
           'being asked; its reason field ' +
