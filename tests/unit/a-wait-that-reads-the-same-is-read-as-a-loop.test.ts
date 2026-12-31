@@ -115,6 +115,19 @@ describe('SHAT-9099: three still_waiting in a row are three different answers, e
       expect(Object.keys(bodies[0])).toEqual(['outcome', 'purchase', 'waited_seconds', 'checked_at', 'next_step'])
     })
 
+    test(`${road.name}: nobody was asked, the card is being made (SHAT-9795) — the count moves, no word about an answer`, async () => {
+      const sent = { ...OPEN_QUESTION, reason: 'not_required_getting_card', purchase: { ...OPEN_QUESTION.purchase, status: 'created' } }
+      const client = sameBytesEveryTime(sent, 24_500)
+      const texts = [await callOnce(client, road.hosted), await callOnce(client, road.hosted), await callOnce(client, road.hosted)]
+
+      const bodies = texts.map((t) => JSON.parse(t) as Record<string, unknown>)
+      expect(bodies.map((b) => b.waited_seconds)).toEqual([59, 108, 157])
+      expect(new Set(bodies.map((b) => b.next_step))).toEqual(
+        new Set(["No approval is needed. Shatale is getting the card ready. Call await_purchase_approval again now. Don't ask the person anything."]),
+      )
+      for (const t of texts) expect(withoutOurs(t)).toEqual(sent)
+    })
+
     test(`${road.name}: the person approved, the card is being made — the card's words, and the count moves`, async () => {
       const client = sameBytesEveryTime(CARD_BEING_MADE, 24_500)
       const texts = [await callOnce(client, road.hosted), await callOnce(client, road.hosted), await callOnce(client, road.hosted)]
