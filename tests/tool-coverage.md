@@ -113,3 +113,4 @@ all. Unit tests under `tests/unit` are not listed here.
 | `a-read-only-tool-writes-nothing.test.ts` | 4 | No (mock upstream) |
 | `the-server-says-the-order-on-connect.test.ts` | 6 | No (mock upstream; TLS test certificate, stand-in API) |
 | `a-blocked-shop-is-said-to-the-agent.test.ts` | 6 | No (scripted upstream) |
+| `a-purchase-per-currency-is-walked-to-its-end.test.ts` | 12 | No (stateful stand-in API, the shop as a command) |
