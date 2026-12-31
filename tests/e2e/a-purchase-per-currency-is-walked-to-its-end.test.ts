@@ -267,6 +267,8 @@ describe('SHAT-9760: a purchase per currency, walked to its capture and to its r
       'https://mcp.shatale.com',
       'http://api-staging.shatale.com',
       'https://api-staging.shatale.com.example.com',
+      'https://evilapi-staging.shatale.com',
+      'https://x.api-staging.shatale.com',
       'https://api-staging.shatale.com@api.shatale.com',
       undefined,
     ]
@@ -274,7 +276,9 @@ describe('SHAT-9760: a purchase per currency, walked to its capture and to its r
       for (const key of [KEY, 'sk_live_fixture']) {
         const { code, out, report } = await run({ SHATALE_API_URL: url, SHATALE_API_KEY: key, CHAIN_STEP_COMMAND: shopCommand() })
         expect(code, `${url} was accepted: ${out}`).toBe(2)
-        expect(out).toContain('NOT MEASURED')
+        // The script's OWN refusal. The server refuses some of these too, and would hide a hole here.
+        expect(out).toMatch(/NOT MEASURED: (this chain walks only|SHATALE_API_URL is not set)/)
+        expect(out).not.toContain('the MCP server did not start')
         expect(report).toBeUndefined()
       }
     }
@@ -290,6 +294,7 @@ describe('SHAT-9760: a purchase per currency, walked to its capture and to its r
       { CHAIN_APPROVAL: undefined },
       { CHAIN_APPROVAL: 'command' },
       { CHAIN_AMOUNT_MINOR: '0' },
+      { CHAIN_AMOUNT_MINOR: '10001' },
       { CHAIN_PERSON_ID: '' },
     ]
     for (const extra of bad) {

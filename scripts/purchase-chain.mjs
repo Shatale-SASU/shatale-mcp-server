@@ -25,7 +25,7 @@
  * Environment (the server's own variables — SHATALE_API_KEY, SHATALE_API_URL, SHATALE_MODE and its other
  * live-key switches — are passed to it as they are; this script sets none of them):
  *   CHAIN_PERSON_ID, CHAIN_AGENT_ID, CHAIN_MERCHANT   whom, by whom, where
- *   CHAIN_AMOUNT_MINOR     default 200
+ *   CHAIN_AMOUNT_MINOR     default 200, at most 10000 (100.00): a slip of the keyboard is refused, not bought
  *   CHAIN_CURRENCIES       default EUR,USD
  *   CHAIN_ENDINGS          default capture,release
  *   CHAIN_APPROVAL         policy (nobody is asked) | sandbox-tool | command
@@ -48,6 +48,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 const STAGING_HOST = 'api-staging.shatale.com'
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]'])
+const MAX_AMOUNT_MINOR = 10_000
 const ENDINGS = ['capture', 'release']
 const APPROVALS = ['policy', 'sandbox-tool', 'command']
 // Two decimals each. A currency not here is refused rather than scaled by a guess.
@@ -104,6 +105,8 @@ export function readConfig(env) {
   if (env.CHAIN_APPROVAL === 'command' && !env.CHAIN_STEP_COMMAND) {
     throw new NotMeasured('CHAIN_APPROVAL=command needs CHAIN_STEP_COMMAND')
   }
+  const amountMinor = wholeNumber(env.CHAIN_AMOUNT_MINOR, 200, 'CHAIN_AMOUNT_MINOR')
+  if (amountMinor > MAX_AMOUNT_MINOR) throw new NotMeasured(`CHAIN_AMOUNT_MINOR is above ${MAX_AMOUNT_MINOR}`)
   return {
     currencies,
     endings,
@@ -111,7 +114,7 @@ export function readConfig(env) {
     person: env.CHAIN_PERSON_ID,
     agent: env.CHAIN_AGENT_ID,
     merchant: env.CHAIN_MERCHANT,
-    amountMinor: wholeNumber(env.CHAIN_AMOUNT_MINOR, 200, 'CHAIN_AMOUNT_MINOR'),
+    amountMinor,
     stepCommand: env.CHAIN_STEP_COMMAND || undefined,
     readyMs: wholeNumber(env.CHAIN_READY_TIMEOUT_S, 180, 'CHAIN_READY_TIMEOUT_S') * 1000,
     endMs: wholeNumber(env.CHAIN_END_TIMEOUT_S, 600, 'CHAIN_END_TIMEOUT_S') * 1000,
