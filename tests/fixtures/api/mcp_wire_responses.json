@@ -795,6 +795,28 @@
             },
             "reason": "string"
           }
+        },
+        {
+          "variant": "not_required_getting_card",
+          "source": "handler: AwaitApproval with a zero budget on a purchase nobody was asked about, its hold standing and its card not ready: reason not_required_getting_card (SHAT-9795)",
+          "status": 200,
+          "shape": {
+            "outcome": "string",
+            "purchase": {
+              "category": "string",
+              "created_at": "string",
+              "deferred_message": "string",
+              "deferred_reason": "string",
+              "delegation_id": "string",
+              "is_ready": "boolean",
+              "person_hold": "string",
+              "purchase_id": "string",
+              "retry_advice": "string",
+              "status": "string",
+              "updated_at": "string"
+            },
+            "reason": "string"
+          }
         }
       ]
     },
