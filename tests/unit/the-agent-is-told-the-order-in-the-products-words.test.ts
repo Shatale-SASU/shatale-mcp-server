@@ -9,6 +9,7 @@ import {
   REQUEST_PURCHASE_ORDER,
   AWAIT_STILL_WAITING_SENTENCE,
   AWAIT_APPROVED_GETTING_CARD_SENTENCE,
+  AWAIT_NOT_REQUIRED_GETTING_CARD_SENTENCE,
   NEXT_STEP_AWAIT_APPROVAL,
   NEXT_STEP_PAY_IF_NOT_PAID,
   FIELDS_THAT_TAKE_THE_PAY_STEP_AWAY,
@@ -38,6 +39,10 @@ const STILL_WAITING =
   'or still_waiting, which means the person has not answered yet and there is no card to pay with; their answer can still come, and each call waits for it for a while before returning. The person answers in the Shatale app, not in this conversation.'
 const GETTING_CARD =
   'With reason approved_getting_card, the person has already approved and the card is being prepared.'
+const GETTING_CARD_UNASKED =
+  'With reason not_required_getting_card, no approval is needed and the card is being prepared.'
+const NEXT_CARD_UNASKED =
+  "No approval is needed. Shatale is getting the card ready. Call await_purchase_approval again now. Don't ask the person anything."
 const ALREADY_AGREED =
   ' The person agreed to share these with the shop when they connected you. Fields not returned here were not shared and can only come from the person.'
 const INSTRUCTIONS =
@@ -89,6 +94,7 @@ describe('the words are the product\'s, byte for byte', () => {
     expect(REQUEST_PURCHASE_ORDER).toBe(ORDER)
     expect(AWAIT_STILL_WAITING_SENTENCE).toBe(STILL_WAITING)
     expect(AWAIT_APPROVED_GETTING_CARD_SENTENCE).toBe(GETTING_CARD)
+    expect(AWAIT_NOT_REQUIRED_GETTING_CARD_SENTENCE).toBe(GETTING_CARD_UNASKED)
     expect(CUSTOMER_ALREADY_AGREED).toBe(ALREADY_AGREED)
     expect(PURCHASE_INSTRUCTIONS).toBe(INSTRUCTIONS)
     expect(NEXT_STEP_AWAIT_APPROVAL).toBe(NEXT_AWAIT)
@@ -144,7 +150,7 @@ describe('await_purchase_approval says what still_waiting means and what approve
     ['hosted', hostedTools],
   ])('%s', (_where, tools) => {
     const d = descriptionOf(tools(), 'await_purchase_approval')
-    expect(d).toContain(`Returns approved, declined, expired, ended — ${STILL_WAITING} ${GETTING_CARD} ended means there will be no answer`)
+    expect(d).toContain(`Returns approved, declined, expired, ended — ${STILL_WAITING} ${GETTING_CARD} ${GETTING_CARD_UNASKED} ended means there will be no answer`)
     expect(d).not.toContain('nobody has answered yet and you may call this again')
     expect(occurrences(d, 'or still_waiting')).toBe(1)
   })
@@ -240,6 +246,10 @@ describe('next_step on await_purchase_approval', () => {
     // The person approved: the card, in seconds.
     const card = { outcome: 'still_waiting', reason: 'approved_getting_card', purchase: { status: 'pending_approval' } }
     expect(withAwaitNextStep(card)).toEqual({ ...card, next_step: NEXT_CARD })
+    // Nobody was asked and the card is being made (SHAT-9795): no word about the person's answer, however long it takes.
+    const unasked = { outcome: 'still_waiting', reason: 'not_required_getting_card', purchase: { status: 'created' } }
+    expect(withAwaitNextStep(unasked)).toEqual({ ...unasked, next_step: NEXT_CARD_UNASKED })
+    expect(withAwaitNextStep({ ...unasked, waited_seconds: 134 }, 134_000)).toEqual({ ...unasked, waited_seconds: 134, next_step: NEXT_CARD_UNASKED })
     // Anything else: no time said, even when a count is beside it.
     for (const sent of [
       { outcome: 'still_waiting', reason: 'something_new', purchase: { status: 'pending_approval' }, waited_seconds: 42 },
